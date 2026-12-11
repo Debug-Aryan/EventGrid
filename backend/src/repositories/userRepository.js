@@ -1,11 +1,17 @@
 import User from '../models/User.js';
+import { normalizeEmail } from '../utils/normalizeEmail.js';
+
+function queryByEmail(email, { includePassword = false } = {}) {
+  const query = User.findOne({ email: normalizeEmail(email) });
+  return includePassword ? query.select('+passwordHash') : query;
+}
 
 /**
  * Finds a user document by normalized email address.
  * @param {string} email
  */
 export async function findByEmail(email) {
-  return User.findOne({ email: email.trim().toLowerCase() });
+  return queryByEmail(email);
 }
 
 /**
@@ -13,7 +19,7 @@ export async function findByEmail(email) {
  * @param {string} email
  */
 export async function findByEmailWithPassword(email) {
-  return User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash');
+  return queryByEmail(email, { includePassword: true });
 }
 
 /**

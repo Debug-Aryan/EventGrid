@@ -1,10 +1,12 @@
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import env from '../config/env.js';
 import { BCRYPT_SALT_ROUNDS } from '../constants/auth.js';
 import { ROLES } from '../constants/roles.js';
 import userRepository from '../repositories/userRepository.js';
 import { AppError } from '../utils/AppError.js';
+import { signAccessToken } from '../utils/jwt.js';
+import { normalizeEmail } from '../utils/normalizeEmail.js';
+
+const INVALID_CREDENTIALS_MESSAGE = 'Invalid email or password';
 
 export function sanitizeUser(user) {
   return {
@@ -18,12 +20,20 @@ export function sanitizeUser(user) {
   };
 }
 
+async function hashPassword(password) {
+  return bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+}
+
+async function verifyPassword(password, passwordHash) {
+  return bcrypt.compare(password, passwordHash);
+}
+
 /**
  * Registers a new user account with the default USER role and active status.
  * @param {{ name: string, email: string, password: string }} input
  */
 export async function register({ name, email, password }) {
-  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedEmail = normalizeEmail(email);
   const normalizedName = name.trim();
 
   const existingUser = await userRepository.findByEmail(normalizedEmail);
@@ -31,7 +41,7 @@ export async function register({ name, email, password }) {
     throw new AppError('Email is already registered', 409);
   }
 
-  const passwordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+  const passwordHash = await hashPassword(password);
 
   const user = await userRepository.create({
     name: normalizedName,
@@ -49,34 +59,22 @@ export async function register({ name, email, password }) {
  * @param {{ email: string, password: string }} input
  */
 export async function login({ email, password }) {
-  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedEmail = normalizeEmail(email);
   const user = await userRepository.findByEmailWithPassword(normalizedEmail);
 
-  if (!user) {
-    throw new AppError('Invalid email or password', 401);
-  }
-
-  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-  if (!isPasswordValid) {
-    throw new AppError('Invalid email or password', 401);
+  const isValidCredentials = user && (await verifyPassword(password, user.passwordHash));
+  if (!isValidCredentials) {
+    throw new AppError(INVALID_CREDENTIALS_MESSAGE, 401);
   }
 
   if (!user.isActive) {
     throw new AppError('Account is inactive', 403);
   }
 
-  if (!env.jwtSecret) {
-    throw new Error('JWT_SECRET is not configured');
-  }
-
-  const token = jwt.sign(
-    {
-      sub: user._id.toString(),
-      role: user.role,
-    },
-    env.jwtSecret,
-    { expiresIn: env.jwtExpiresIn }
-  );
+  const token = signAccessToken({
+    userId: user._id.toString(),
+    role: user.role,
+  });
 
   return {
     token,

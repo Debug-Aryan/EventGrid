@@ -17,29 +17,34 @@ function requiredStringField(field, label, { trim = true } = {}) {
   return chain.notEmpty().withMessage(`${label} is required`);
 }
 
+function emailField() {
+  return requiredStringField('email', 'Email')
+    .bail()
+    .isEmail()
+    .withMessage('Please provide a valid email address');
+}
+
+function disallowRoleField(action) {
+  return body('role').not().exists().withMessage(`Role cannot be specified during ${action}`);
+}
+
 export const registerValidator = [
   requiredStringField('name', 'Name'),
 
-  requiredStringField('email', 'Email')
-    .bail()
-    .isEmail()
-    .withMessage('Please provide a valid email address'),
+  emailField(),
 
   requiredStringField('password', 'Password', { trim: false })
     .bail()
     .isLength({ min: PASSWORD_MIN_LENGTH })
     .withMessage(`Password must be at least ${PASSWORD_MIN_LENGTH} characters long`),
 
-  body('role').not().exists().withMessage('Role cannot be specified during registration'),
+  disallowRoleField('registration'),
 ];
 
 export const loginValidator = [
-  requiredStringField('email', 'Email')
-    .bail()
-    .isEmail()
-    .withMessage('Please provide a valid email address'),
+  emailField(),
 
   requiredStringField('password', 'Password', { trim: false }),
 
-  body('role').not().exists().withMessage('Role cannot be specified during login'),
+  disallowRoleField('login'),
 ];
