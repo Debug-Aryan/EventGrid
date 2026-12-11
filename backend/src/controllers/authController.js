@@ -18,3 +18,21 @@ export async function register(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles POST /api/auth/login requests.
+ */
+export async function login(req, res, next) {
+  try {
+    const { email, password } = req.body;
+    const result = await authService.login({ email, password });
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Login successful',
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}

@@ -9,6 +9,14 @@ export async function findByEmail(email) {
 }
 
 /**
+ * Finds a user document by normalized email address, including passwordHash.
+ * @param {string} email
+ */
+export async function findByEmailWithPassword(email) {
+  return User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash');
+}
+
+/**
  * Creates a new user document in MongoDB.
  * @param {object} userData
  */
@@ -18,5 +26,6 @@ export async function create(userData) {
 
 export default {
   findByEmail,
+  findByEmailWithPassword,
   create,
 };

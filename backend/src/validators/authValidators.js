@@ -32,3 +32,14 @@ export const registerValidator = [
 
   body('role').not().exists().withMessage('Role cannot be specified during registration'),
 ];
+
+export const loginValidator = [
+  requiredStringField('email', 'Email')
+    .bail()
+    .isEmail()
+    .withMessage('Please provide a valid email address'),
+
+  requiredStringField('password', 'Password', { trim: false }),
+
+  body('role').not().exists().withMessage('Role cannot be specified during login'),
+];
