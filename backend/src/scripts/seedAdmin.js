@@ -7,46 +7,33 @@ import { normalizeEmail } from '../utils/normalizeEmail.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function isValidAdminConfig({ name, email, password }) {
+function parseAdminConfig({ name, email, password }) {
   if (typeof name !== 'string' || !name.trim()) {
-    return false;
+    return null;
   }
 
   if (typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
-    return false;
+    return null;
   }
 
   if (typeof password !== 'string' || password.length < PASSWORD_MIN_LENGTH) {
-    return false;
+    return null;
   }
 
-  return true;
+  return {
+    name: name.trim(),
+    email: normalizeEmail(email),
+    password,
+  };
 }
 
-/**
- * Idempotently seeds the initial ADMIN account from environment variables.
- */
-export async function seedAdmin() {
-  const adminConfig = getAdminConfig();
-
-  if (!isValidAdminConfig(adminConfig)) {
-    console.warn('Admin seed skipped: missing or invalid admin environment configuration.');
-    return { seeded: false, reason: 'invalid_config' };
-  }
-
-  const normalizedEmail = normalizeEmail(adminConfig.email);
-  const existingUser = await userRepository.findByEmail(normalizedEmail);
-
-  if (existingUser) {
-    return { seeded: false, reason: 'already_exists' };
-  }
-
-  const passwordHash = await hashPassword(adminConfig.password);
+async function createAdminAccount({ name, email, password }) {
+  const passwordHash = await hashPassword(password);
 
   try {
     await userRepository.create({
-      name: adminConfig.name.trim(),
-      email: normalizedEmail,
+      name,
+      email,
       passwordHash,
       role: ROLES.ADMIN,
       isActive: true,
@@ -60,4 +47,23 @@ export async function seedAdmin() {
 
     throw error;
   }
+}
+
+/**
+ * Idempotently seeds the initial ADMIN account from environment variables.
+ */
+export async function seedAdmin() {
+  const config = parseAdminConfig(getAdminConfig());
+
+  if (!config) {
+    console.warn('Admin seed skipped: missing or invalid admin environment configuration.');
+    return { seeded: false, reason: 'invalid_config' };
+  }
+
+  const existingUser = await userRepository.findByEmail(config.email);
+  if (existingUser) {
+    return { seeded: false, reason: 'already_exists' };
+  }
+
+  return createAdminAccount(config);
 }
