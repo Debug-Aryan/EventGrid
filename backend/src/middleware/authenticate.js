@@ -3,55 +3,69 @@ import userRepository from '../repositories/userRepository.js';
 import { AppError } from '../utils/AppError.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 
+const MISSING_TOKEN_MESSAGE = 'Access token is required';
+const INVALID_TOKEN_MESSAGE = 'Invalid or expired token';
+const BEARER_PREFIX = 'Bearer ';
+const JWT_ERROR_NAMES = new Set(['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError']);
+
+function extractBearerToken(authHeader) {
+  if (typeof authHeader !== 'string' || !authHeader.startsWith(BEARER_PREFIX)) {
+    return null;
+  }
+
+  const token = authHeader.slice(BEARER_PREFIX.length).trim();
+  return token || null;
+}
+
+function verifyAndValidatePayload(token) {
+  let payload;
+
+  try {
+    payload = verifyAccessToken(token);
+  } catch (error) {
+    if (JWT_ERROR_NAMES.has(error.name)) {
+      throw new AppError(INVALID_TOKEN_MESSAGE, 401);
+    }
+
+    throw error;
+  }
+
+  const userId = payload?.sub;
+  if (typeof userId !== 'string' || !mongoose.Types.ObjectId.isValid(userId)) {
+    throw new AppError(INVALID_TOKEN_MESSAGE, 401);
+  }
+
+  return payload;
+}
+
+function toAuthenticatedUser(user) {
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    isActive: user.isActive,
+  };
+}
+
 /**
  * Authenticates requests using a JWT Bearer token and attaches the current database user.
  */
 export async function authenticate(req, _res, next) {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return next(new AppError('Access token is required', 401));
-  }
-
-  const token = authHeader.slice(7).trim();
-  if (!token) {
-    return next(new AppError('Access token is required', 401));
-  }
-
-  let payload;
   try {
-    payload = verifyAccessToken(token);
-  } catch (error) {
-    if (
-      error.name === 'JsonWebTokenError' ||
-      error.name === 'TokenExpiredError' ||
-      error.name === 'NotBeforeError'
-    ) {
-      return next(new AppError('Invalid or expired token', 401));
+    const token = extractBearerToken(req.headers.authorization);
+    if (!token) {
+      return next(new AppError(MISSING_TOKEN_MESSAGE, 401));
     }
 
-    return next(error);
-  }
+    const payload = verifyAndValidatePayload(token);
+    const user = await userRepository.findById(payload.sub);
 
-  const userId = payload?.sub;
-  if (!userId || typeof userId !== 'string' || !mongoose.Types.ObjectId.isValid(userId)) {
-    return next(new AppError('Invalid or expired token', 401));
-  }
-
-  try {
-    const user = await userRepository.findById(userId);
     if (!user || !user.isActive) {
-      return next(new AppError('Invalid or expired token', 401));
+      return next(new AppError(INVALID_TOKEN_MESSAGE, 401));
     }
 
-    req.user = {
-      id: user._id.toString(),
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      isActive: user.isActive,
-    };
-
+    req.user = toAuthenticatedUser(user);
     return next();
   } catch (error) {
     return next(error);
