@@ -4,7 +4,7 @@ import { ROLES } from '../constants/roles.js';
 import userRepository from '../repositories/userRepository.js';
 import { AppError } from '../utils/AppError.js';
 
-function sanitizeUser(user) {
+export function sanitizeUser(user) {
   return {
     id: user._id.toString(),
     name: user.name,
@@ -29,12 +29,12 @@ export async function register({ name, email, password }) {
     throw new AppError('Email is already registered', 409);
   }
 
-  const hashedPassword = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+  const passwordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
 
   const user = await userRepository.create({
     name: normalizedName,
     email: normalizedEmail,
-    passwordHash: hashedPassword,
+    passwordHash,
     role: ROLES.USER,
     isActive: true,
   });

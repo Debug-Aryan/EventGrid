@@ -15,7 +15,6 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      index: true,
     },
 
     passwordHash: {
@@ -34,6 +33,7 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
+      required: true,
     },
 
     deactivatedAt: {

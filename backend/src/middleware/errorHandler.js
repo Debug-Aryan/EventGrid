@@ -1,12 +1,11 @@
-/**
- * Centralized Express error-handling middleware.
- */
-export function errorHandler(err, _req, res, _next) {
+import { sendError } from '../utils/apiResponse.js';
+
+function normalizeError(err) {
   if (err.code === 11000) {
-    return res.status(409).json({
-      success: false,
+    return {
+      statusCode: 409,
       message: 'Email is already registered',
-    });
+    };
   }
 
   if (err.name === 'ValidationError') {
@@ -15,32 +14,30 @@ export function errorHandler(err, _req, res, _next) {
       message: validationErr.message,
     }));
 
-    return res.status(400).json({
-      success: false,
+    return {
+      statusCode: 400,
       message: errors[0]?.message || 'Validation failed',
       errors,
-    });
+    };
   }
 
   if (err.type === 'entity.parse.failed') {
-    return res.status(400).json({
-      success: false,
+    return {
+      statusCode: 400,
       message: 'Invalid JSON payload',
-    });
+    };
   }
 
-  const statusCode = err.statusCode || 500;
-  const message = err.isOperational ? err.message : 'Internal server error';
-
-  const response = {
-    success: false,
-    message,
+  return {
+    statusCode: err.statusCode || 500,
+    message: err.isOperational ? err.message : 'Internal server error',
+    errors: err.errors,
   };
-
-  if (err.errors) {
-    response.errors = err.errors;
-  }
-
-  return res.status(statusCode).json(response);
 }
 
+/**
+ * Centralized Express error-handling middleware.
+ */
+export function errorHandler(err, _req, res, _next) {
+  return sendError(res, normalizeError(err));
+}

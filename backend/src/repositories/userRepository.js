@@ -5,7 +5,7 @@ import User from '../models/User.js';
  * @param {string} email
  */
 export async function findByEmail(email) {
-  return User.findOne({ email });
+  return User.findOne({ email: email.trim().toLowerCase() });
 }
 
 /**

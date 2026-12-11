@@ -8,4 +8,3 @@ const router = Router();
 router.post('/register', registerValidator, validateRequest, register);
 
 export default router;
-
