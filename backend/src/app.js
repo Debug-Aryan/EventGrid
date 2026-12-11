@@ -1,0 +1,23 @@
+import express from 'express';
+import cors from 'cors';
+import env from './config/env.js';
+
+const app = express();
+
+app.use(
+  cors({
+    origin: env.corsOrigin,
+    credentials: true,
+  })
+);
+app.use(express.json());
+
+app.get('/api/health', (_req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
+app.use((_req, res) => {
+  res.status(404).json({ message: 'Route not found' });
+});
+
+export default app;
