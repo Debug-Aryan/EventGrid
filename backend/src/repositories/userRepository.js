@@ -23,6 +23,14 @@ export async function findByEmailWithPassword(email) {
 }
 
 /**
+ * Finds a user document by ID.
+ * @param {string} id
+ */
+export async function findById(id) {
+  return User.findById(id);
+}
+
+/**
  * Creates a new user document in MongoDB.
  * @param {object} userData
  */
@@ -33,5 +41,6 @@ export async function create(userData) {
 export default {
   findByEmail,
   findByEmailWithPassword,
+  findById,
   create,
 };

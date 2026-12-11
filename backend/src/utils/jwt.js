@@ -19,3 +19,15 @@ export function signAccessToken({ userId, role }) {
     { expiresIn: env.jwtExpiresIn }
   );
 }
+
+/**
+ * Verifies an access JWT and returns its decoded payload.
+ * @param {string} token
+ */
+export function verifyAccessToken(token) {
+  if (!env.jwtSecret) {
+    throw new Error('JWT_SECRET is not configured');
+  }
+
+  return jwt.verify(token, env.jwtSecret);
+}
