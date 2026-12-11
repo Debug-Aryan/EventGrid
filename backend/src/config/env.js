@@ -9,4 +9,12 @@ const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
 };
 
+export function getAdminConfig() {
+  return {
+    name: process.env.ADMIN_NAME || '',
+    email: process.env.ADMIN_EMAIL || '',
+    password: process.env.ADMIN_PASSWORD || '',
+  };
+}
+
 export default env;

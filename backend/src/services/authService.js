@@ -20,7 +20,7 @@ export function sanitizeUser(user) {
   };
 }
 
-async function hashPassword(password) {
+export async function hashPassword(password) {
   return bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
 }
 
