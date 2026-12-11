@@ -1,4 +1,5 @@
-const mongoose = require("mongoose");
+import mongoose from 'mongoose';
+import { ROLES } from '../constants/roles.js';
 
 const userSchema = new mongoose.Schema(
   {
@@ -25,8 +26,8 @@ const userSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ["USER", "ADMIN"],
-      default: "USER",
+      enum: Object.values(ROLES),
+      default: ROLES.USER,
       required: true,
     },
 
@@ -42,8 +43,18 @@ const userSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    collection: "users",
+    collection: 'users',
   }
 );
 
-module.exports = mongoose.model("User", userSchema);
+userSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    ret.id = ret._id.toString();
+    delete ret._id;
+    delete ret.__v;
+    delete ret.passwordHash;
+    return ret;
+  },
+});
+
+export default mongoose.model('User', userSchema);
