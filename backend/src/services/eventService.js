@@ -273,14 +273,14 @@ function buildEventUpdatePayload(input, { effectiveStartTime, effectiveEndTime }
   return updatePayload;
 }
 
-async function applySeatCapacityUpdate(id, existingEvent, totalSeats, updatePayload, filter) {
-  const confirmedBookedSeats = await bookingRepository.countConfirmedTicketsByEventId(id);
-  if (totalSeats < confirmedBookedSeats) {
+function applySeatCapacityUpdate(existingEvent, totalSeats, updatePayload, filter) {
+  const bookedSeats = existingEvent.totalSeats - existingEvent.availableSeats;
+  if (totalSeats < bookedSeats) {
     throw new AppError('totalSeats cannot be less than confirmed booked tickets', 409);
   }
 
   updatePayload.totalSeats = totalSeats;
-  updatePayload.availableSeats = totalSeats - confirmedBookedSeats;
+  updatePayload.availableSeats = totalSeats - bookedSeats;
   // Guard against concurrent bookings changing seat counts between read and update.
   filter.totalSeats = existingEvent.totalSeats;
   filter.availableSeats = existingEvent.availableSeats;
@@ -314,7 +314,7 @@ export async function updateEvent(id, input) {
   const filter = buildActiveEventFilter(id, now);
 
   if (input.totalSeats !== undefined) {
-    await applySeatCapacityUpdate(id, existingEvent, input.totalSeats, updatePayload, filter);
+    applySeatCapacityUpdate(existingEvent, input.totalSeats, updatePayload, filter);
   }
 
   const updatedEvent = await eventRepository.updateByFilter(filter, updatePayload);
