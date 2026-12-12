@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Booking from '../models/Booking.js';
 
 const BOOKING_EVENT_SUMMARY_FIELDS = 'eventCode name venue category startTime endTime adminStatus';
+const BOOKING_USER_SUMMARY_FIELDS = 'name email';
 
 /**
  * Sums confirmed ticket counts for a given event.
@@ -125,6 +126,17 @@ export async function cancelConfirmedBookingById({ bookingId, userId, cancelledA
   ).lean();
 }
 
+/**
+ * Retrieves all bookings for an event ordered newest first with permitted user summary fields.
+ * @param {string | mongoose.Types.ObjectId} eventId
+ */
+export async function findByEventIdWithUser(eventId) {
+  return Booking.find({ eventId })
+    .sort({ bookedAt: -1 })
+    .populate('userId', BOOKING_USER_SUMMARY_FIELDS)
+    .lean();
+}
+
 export default {
   countConfirmedTicketsByEventId,
   cancelConfirmedBookingsByEventId,
@@ -133,4 +145,5 @@ export default {
   findByUserIdWithEvent,
   findById,
   cancelConfirmedBookingById,
+  findByEventIdWithUser,
 };

@@ -264,8 +264,47 @@ export async function cancelBooking({ bookingId, userId }) {
   return sanitizeCancelledBooking(cancelledBooking);
 }
 
+function sanitizeUserSummary(user) {
+  if (!user) {
+    return null;
+  }
+
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+  };
+}
+
+function sanitizeAdminBookingAuditItem(booking) {
+  const populatedUser = booking.userId?._id ? booking.userId : null;
+  const userId = populatedUser ? populatedUser._id.toString() : booking.userId.toString();
+
+  return {
+    ...sanitizeBooking({ ...booking, userId }),
+    cancelledAt: toIsoTimestamp(booking.cancelledAt ?? null),
+    refundStatus: booking.refundStatus ?? null,
+    user: sanitizeUserSummary(populatedUser),
+  };
+}
+
+/**
+ * Retrieves all bookings for a target event (CONFIRMED and CANCELLED) for admin audit.
+ * @param {string} eventId
+ */
+export async function getEventBookingsForAdmin(eventId) {
+  const event = await eventRepository.findPublicEventById(eventId);
+  if (!event) {
+    throw new AppError('Event not found', 404);
+  }
+
+  const bookings = await bookingRepository.findByEventIdWithUser(eventId);
+  return bookings.map(sanitizeAdminBookingAuditItem);
+}
+
 export default {
   bookTickets,
   getMyBookings,
   cancelBooking,
+  getEventBookingsForAdmin,
 };

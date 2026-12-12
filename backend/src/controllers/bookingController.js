@@ -59,3 +59,20 @@ export async function cancelBooking(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles GET /api/admin/events/:id/bookings requests.
+ */
+export async function getEventBookings(req, res, next) {
+  try {
+    const bookings = await bookingService.getEventBookingsForAdmin(req.params.id);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Event bookings retrieved successfully',
+      data: { bookings },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
