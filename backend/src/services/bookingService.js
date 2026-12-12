@@ -8,6 +8,7 @@ import { runInTransaction } from '../utils/transaction.js';
 
 const IDEMPOTENCY_CONFLICT_MESSAGE =
   'Idempotency key has already been used with a different request payload';
+const CANCEL_WINDOW_CLOSED_MESSAGE = 'Bookings cannot be cancelled at or after event start time';
 const BOOKING_CREATED_STATUS = 201;
 const BOOKING_CREATED_MESSAGE = 'Tickets booked successfully';
 
@@ -194,67 +195,73 @@ export async function getMyBookings(userId) {
   return bookings.map(sanitizeBookingHistoryItem);
 }
 
+function sanitizeCancelledBooking(booking) {
+  return {
+    ...sanitizeBooking(booking),
+    cancelledAt: toIsoTimestamp(booking.cancelledAt ?? null),
+    refundStatus: booking.refundStatus ?? null,
+  };
+}
+
+function ensureBookingCanBeCancelled(existingBooking, userId, event, now) {
+  if (existingBooking.userId.toString() !== userId) {
+    throw new AppError('You do not have permission to cancel this booking', 403);
+  }
+
+  if (existingBooking.status !== 'CONFIRMED') {
+    throw new AppError('Only confirmed bookings can be cancelled', 409);
+  }
+
+  if (!event) {
+    throw new AppError('Event not found', 404);
+  }
+
+  if (new Date(event.startTime) <= now) {
+    throw new AppError(CANCEL_WINDOW_CLOSED_MESSAGE, 409);
+  }
+}
+
+async function executeBookingCancellation({ bookingId, userId }, session) {
+  const existingBooking = await bookingRepository.findById(bookingId, session);
+  if (!existingBooking) {
+    throw new AppError('Booking not found', 404);
+  }
+
+  const now = new Date();
+  const event = await eventRepository.findPublicEventById(existingBooking.eventId, session);
+  ensureBookingCanBeCancelled(existingBooking, userId, event, now);
+
+  const updatedBooking = await bookingRepository.cancelConfirmedBookingById(
+    { bookingId, userId, cancelledAt: now },
+    session
+  );
+  if (!updatedBooking) {
+    throw new AppError('Booking could not be cancelled due to a state conflict', 409);
+  }
+
+  const updatedEvent = await eventRepository.restoreAvailableSeats(
+    existingBooking.eventId,
+    existingBooking.ticketCount,
+    now,
+    session
+  );
+  if (!updatedEvent) {
+    throw new AppError(CANCEL_WINDOW_CLOSED_MESSAGE, 409);
+  }
+
+  return updatedBooking;
+}
+
 /**
  * Cancels an authenticated user's confirmed booking before event startTime and restores seats atomically.
  * @param {{ bookingId: string, userId: string }} input
  */
 export async function cancelBooking({ bookingId, userId }) {
-  const cancelledBooking = await runInTransaction(async (session) => {
-    const existingBooking = await bookingRepository.findById(bookingId, session);
-    if (!existingBooking) {
-      throw new AppError('Booking not found', 404);
-    }
+  const cancelledBooking = await runInTransaction((session) =>
+    executeBookingCancellation({ bookingId, userId }, session)
+  );
 
-    if (existingBooking.userId.toString() !== userId) {
-      throw new AppError('You do not have permission to cancel this booking', 403);
-    }
-
-    if (existingBooking.status !== 'CONFIRMED') {
-      throw new AppError('Only confirmed bookings can be cancelled', 409);
-    }
-
-    const now = new Date();
-    const event = await eventRepository.findPublicEventById(existingBooking.eventId, session);
-    if (!event) {
-      throw new AppError('Event not found', 404);
-    }
-
-    if (new Date(event.startTime) <= now) {
-      throw new AppError('Bookings cannot be cancelled at or after event start time', 409);
-    }
-
-    const updatedBooking = await bookingRepository.cancelConfirmedBookingById(
-      {
-        bookingId,
-        userId,
-        cancelledAt: now,
-      },
-      session
-    );
-
-    if (!updatedBooking) {
-      throw new AppError('Booking could not be cancelled due to a state conflict', 409);
-    }
-
-    const updatedEvent = await eventRepository.restoreAvailableSeats(
-      existingBooking.eventId,
-      existingBooking.ticketCount,
-      now,
-      session
-    );
-
-    if (!updatedEvent) {
-      throw new AppError('Bookings cannot be cancelled at or after event start time', 409);
-    }
-
-    return updatedBooking;
-  });
-
-  return {
-    ...sanitizeBooking(cancelledBooking),
-    cancelledAt: toIsoTimestamp(cancelledBooking.cancelledAt),
-    refundStatus: cancelledBooking.refundStatus,
-  };
+  return sanitizeCancelledBooking(cancelledBooking);
 }
 
 export default {
