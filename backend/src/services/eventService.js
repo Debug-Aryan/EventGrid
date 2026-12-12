@@ -1,5 +1,6 @@
 import { EVENT_ADMIN_STATUS } from '../constants/events.js';
 import eventRepository from '../repositories/eventRepository.js';
+import { AppError } from '../utils/AppError.js';
 
 function buildPublicEventFilter(now) {
   return {
@@ -118,7 +119,21 @@ export async function searchEvents(filters = {}) {
   return events.map(sanitizePublicEvent);
 }
 
+/**
+ * Retrieves a single event by ID regardless of lifecycle state.
+ * @param {string} id
+ */
+export async function getEventById(id) {
+  const event = await eventRepository.findPublicEventById(id);
+  if (!event) {
+    throw new AppError('Event not found', 404);
+  }
+
+  return sanitizePublicEvent(event);
+}
+
 export default {
   listEvents,
   searchEvents,
+  getEventById,
 };

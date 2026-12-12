@@ -1,4 +1,4 @@
-import { query } from 'express-validator';
+import { param, query } from 'express-validator';
 import { EVENT_CATEGORIES } from '../constants/events.js';
 
 function optionalStringQuery(field, label) {
@@ -53,4 +53,8 @@ export const searchEventsValidator = [
       }
       return true;
     }),
+];
+
+export const eventIdParamValidator = [
+  param('id').isMongoId().withMessage('Invalid event ID format'),
 ];

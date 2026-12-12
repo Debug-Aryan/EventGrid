@@ -43,3 +43,20 @@ export async function searchEvents(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles GET /api/events/:id requests.
+ */
+export async function getEventDetails(req, res, next) {
+  try {
+    const event = await eventService.getEventById(req.params.id);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Event details retrieved successfully',
+      data: { event },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
