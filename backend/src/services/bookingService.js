@@ -8,11 +8,17 @@ import { runInTransaction } from '../utils/transaction.js';
 
 const IDEMPOTENCY_CONFLICT_MESSAGE =
   'Idempotency key has already been used with a different request payload';
+const BOOKING_CREATED_STATUS = 201;
+const BOOKING_CREATED_MESSAGE = 'Tickets booked successfully';
 
 function computeRequestHash({ eventId, tickets }) {
   return createHash('sha256')
     .update(JSON.stringify({ eventId: eventId.toString(), tickets }))
     .digest('hex');
+}
+
+function toIsoTimestamp(value) {
+  return value instanceof Date ? value.toISOString() : value;
 }
 
 function sanitizeBooking(booking) {
@@ -24,11 +30,19 @@ function sanitizeBooking(booking) {
     unitPrice: booking.unitPrice,
     totalPrice: booking.totalPrice,
     status: booking.status,
-    bookedAt: booking.bookedAt instanceof Date ? booking.bookedAt.toISOString() : booking.bookedAt,
-    createdAt:
-      booking.createdAt instanceof Date ? booking.createdAt.toISOString() : booking.createdAt,
-    updatedAt:
-      booking.updatedAt instanceof Date ? booking.updatedAt.toISOString() : booking.updatedAt,
+    bookedAt: toIsoTimestamp(booking.bookedAt),
+    createdAt: toIsoTimestamp(booking.createdAt),
+    updatedAt: toIsoTimestamp(booking.updatedAt),
+  };
+}
+
+function buildSuccessResponse(booking) {
+  return {
+    success: true,
+    message: BOOKING_CREATED_MESSAGE,
+    data: {
+      booking: sanitizeBooking(booking),
+    },
   };
 }
 
@@ -60,6 +74,57 @@ async function resolveReservationFailure(eventId, now, session) {
   throw new AppError('Not enough available seats', 409);
 }
 
+async function executeBookingTransaction(
+  { userId, eventId, tickets, normalizedKey, requestHash },
+  session
+) {
+  const txExisting = await idempotencyRepository.findByUserAndKey(userId, normalizedKey, session);
+  if (txExisting) {
+    return resolveIdempotentMatch(txExisting, requestHash);
+  }
+
+  const now = new Date();
+  const reservedEvent = await eventRepository.reserveSeats(eventId, tickets, now, session);
+  if (!reservedEvent) {
+    await resolveReservationFailure(eventId, now, session);
+  }
+
+  const unitPrice = reservedEvent.ticketPrice;
+  const createdBooking = await bookingRepository.create(
+    {
+      userId,
+      eventId,
+      ticketCount: tickets,
+      unitPrice,
+      totalPrice: unitPrice * tickets,
+      bookedAt: now,
+      status: 'CONFIRMED',
+      cancelledAt: null,
+      refundStatus: null,
+    },
+    session
+  );
+
+  const responseBody = buildSuccessResponse(createdBooking);
+
+  await idempotencyRepository.create(
+    {
+      userId,
+      key: normalizedKey,
+      requestHash,
+      bookingId: createdBooking._id,
+      responseStatus: BOOKING_CREATED_STATUS,
+      responseBody,
+    },
+    session
+  );
+
+  return {
+    statusCode: BOOKING_CREATED_STATUS,
+    body: responseBody,
+  };
+}
+
 /**
  * Books tickets for an upcoming published event atomically with idempotency protection.
  * @param {{ userId: string, eventId: string, tickets: number, idempotencyKey: string }} input
@@ -76,66 +141,9 @@ export async function bookTickets({ userId, eventId, tickets, idempotencyKey }) 
   }
 
   try {
-    return await runInTransaction(async (session) => {
-      const txExisting = await idempotencyRepository.findByUserAndKey(
-        userId,
-        normalizedKey,
-        session
-      );
-      if (txExisting) {
-        return resolveIdempotentMatch(txExisting, requestHash);
-      }
-
-      const now = new Date();
-      const reservedEvent = await eventRepository.reserveSeats(eventId, tickets, now, session);
-      if (!reservedEvent) {
-        await resolveReservationFailure(eventId, now, session);
-      }
-
-      const unitPrice = reservedEvent.ticketPrice;
-      const totalPrice = unitPrice * tickets;
-
-      const createdBooking = await bookingRepository.create(
-        {
-          userId,
-          eventId,
-          ticketCount: tickets,
-          unitPrice,
-          totalPrice,
-          bookedAt: now,
-          status: 'CONFIRMED',
-          cancelledAt: null,
-          refundStatus: null,
-        },
-        session
-      );
-
-      const responseStatus = 201;
-      const responseBody = {
-        success: true,
-        message: 'Tickets booked successfully',
-        data: {
-          booking: sanitizeBooking(createdBooking),
-        },
-      };
-
-      await idempotencyRepository.create(
-        {
-          userId,
-          key: normalizedKey,
-          requestHash,
-          bookingId: createdBooking._id,
-          responseStatus,
-          responseBody,
-        },
-        session
-      );
-
-      return {
-        statusCode: responseStatus,
-        body: responseBody,
-      };
-    });
+    return await runInTransaction((session) =>
+      executeBookingTransaction({ userId, eventId, tickets, normalizedKey, requestHash }, session)
+    );
   } catch (error) {
     if (error.code === 11000) {
       const committedRecord = await idempotencyRepository.findByUserAndKey(userId, normalizedKey);
