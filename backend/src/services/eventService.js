@@ -392,27 +392,24 @@ export async function cancelEvent(id, cancellationReason) {
   return sanitizePublicEvent(cancelledEvent);
 }
 
+async function executeEventDeletion(id, session) {
+  const hasBookings = await bookingRepository.hasBookingsForEvent(id, session);
+  if (hasBookings) {
+    throw new AppError('Events with booking history cannot be deleted', 409);
+  }
+
+  const deletedEvent = await eventRepository.deleteById(id, session);
+  if (!deletedEvent) {
+    throw new AppError('Event not found', 404);
+  }
+}
+
 /**
  * Permanently deletes an event only if it has zero lifetime bookings.
  * @param {string} id
  */
 export async function deleteEvent(id) {
-  const existingEvent = await eventRepository.findPublicEventById(id);
-  if (!existingEvent) {
-    throw new AppError('Event not found', 404);
-  }
-
-  await runInTransaction(async (session) => {
-    const hasBookings = await bookingRepository.hasBookingsForEvent(id, session);
-    if (hasBookings) {
-      throw new AppError('Events with booking history cannot be deleted', 409);
-    }
-
-    const deletedEvent = await eventRepository.deleteById(id, session);
-    if (!deletedEvent) {
-      throw new AppError('Event not found', 404);
-    }
-  });
+  await runInTransaction((session) => executeEventDeletion(id, session));
 }
 
 export default {
