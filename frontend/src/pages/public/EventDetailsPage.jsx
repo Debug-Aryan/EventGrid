@@ -97,9 +97,20 @@ function RoleSidebar({ event, derivedState, eventId, onEventRefresh }) {
           <p className="mt-0.5">Status: {STATUS_BADGE_MAP[derivedState]?.label || 'Unavailable'}</p>
         </div>
 
-        <p className="mt-4 text-xs text-[var(--color-text-muted)]">
-          Admin event editing and booking audit controls will be available here in Phase 5.
-        </p>
+        <div className="mt-5 space-y-2.5">
+          <Link
+            to={`/admin/events/${encodeURIComponent(String(eventId || ''))}`}
+            className="eg-btn-primary w-full py-2.5"
+          >
+            Manage Event
+          </Link>
+          <Link
+            to={`/admin/events/${encodeURIComponent(String(eventId || ''))}/bookings`}
+            className="eg-btn-secondary w-full py-2.5"
+          >
+            View Bookings
+          </Link>
+        </div>
       </aside>
     );
   }
