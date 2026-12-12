@@ -2,9 +2,13 @@ import { sendError } from '../utils/apiResponse.js';
 
 function normalizeError(err) {
   if (err.code === 11000) {
+    const message = err.keyPattern?.eventCode
+      ? 'Event code already exists'
+      : 'Email is already registered';
+
     return {
       statusCode: 409,
-      message: 'Email is already registered',
+      message,
     };
   }
 

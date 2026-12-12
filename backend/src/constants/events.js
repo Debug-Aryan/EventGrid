@@ -1,0 +1,11 @@
+export const EVENT_CATEGORIES = Object.freeze({
+  CONCERT: 'CONCERT',
+  CONFERENCE: 'CONFERENCE',
+  SPORTS: 'SPORTS',
+  THEATRE: 'THEATRE',
+});
+
+export const EVENT_ADMIN_STATUS = Object.freeze({
+  PUBLISHED: 'PUBLISHED',
+  CANCELLED: 'CANCELLED',
+});
