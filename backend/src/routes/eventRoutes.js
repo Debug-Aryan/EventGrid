@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { ROLES } from '../constants/roles.js';
+import { bookTickets } from '../controllers/bookingController.js';
 import {
   addSeats,
   cancelEvent,
@@ -13,6 +14,7 @@ import {
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { validateRequest } from '../middleware/validateRequest.js';
+import { bookTicketsValidator } from '../validators/bookingValidators.js';
 import {
   addSeatsValidator,
   cancelEventValidator,
@@ -58,6 +60,14 @@ router.post(
   cancelEventValidator,
   validateRequest,
   cancelEvent
+);
+router.post(
+  '/:id/book',
+  authenticate,
+  authorize(ROLES.USER),
+  bookTicketsValidator,
+  validateRequest,
+  bookTickets
 );
 router.delete(
   '/:id',

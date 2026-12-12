@@ -118,7 +118,7 @@ function isValidStrictNumber(value, { integer = false, min = 0 }) {
   return value >= min;
 }
 
-function requiredNumberBody(field, { integer = false, min = 0, message }) {
+export function requiredNumberBody(field, { integer = false, min = 0, message }) {
   return body(field)
     .exists({ values: 'undefined' })
     .withMessage(`${field} is required`)
@@ -263,7 +263,7 @@ export const updateEventValidator = [
   ),
 ];
 
-function rejectUnsupportedBodyFields(allowedFields) {
+export function rejectUnsupportedBodyFields(allowedFields) {
   const allowedSet = new Set(allowedFields);
 
   return body().custom((value) => {

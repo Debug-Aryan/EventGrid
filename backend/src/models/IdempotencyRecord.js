@@ -1,10 +1,10 @@
-const mongoose = require("mongoose");
+import mongoose from 'mongoose';
 
 const idempotencyRecordSchema = new mongoose.Schema(
   {
     userId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       required: true,
       immutable: true,
     },
@@ -24,7 +24,7 @@ const idempotencyRecordSchema = new mongoose.Schema(
 
     bookingId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Booking",
+      ref: 'Booking',
       required: true,
       immutable: true,
     },
@@ -41,17 +41,11 @@ const idempotencyRecordSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    collection: "idempotency_records",
+    collection: 'idempotency_records',
   }
 );
 
 // Prevent duplicate checkout attempts
-idempotencyRecordSchema.index(
-  { userId: 1, key: 1 },
-  { unique: true }
-);
+idempotencyRecordSchema.index({ userId: 1, key: 1 }, { unique: true });
 
-module.exports = mongoose.model(
-  "IdempotencyRecord",
-  idempotencyRecordSchema
-);
+export default mongoose.model('IdempotencyRecord', idempotencyRecordSchema);

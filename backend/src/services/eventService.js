@@ -273,17 +273,27 @@ function buildEventUpdatePayload(input, { effectiveStartTime, effectiveEndTime }
   return updatePayload;
 }
 
-async function applySeatCapacityUpdate(id, existingEvent, totalSeats, updatePayload, filter) {
-  const confirmedBookedSeats = await bookingRepository.countConfirmedTicketsByEventId(id);
-  if (totalSeats < confirmedBookedSeats) {
+function resolveCapacityUpdate(existingEvent, totalSeats) {
+  if (totalSeats === undefined) {
+    return { capacityFields: {}, inventoryGuard: {} };
+  }
+
+  const bookedSeats = existingEvent.totalSeats - existingEvent.availableSeats;
+  if (totalSeats < bookedSeats) {
     throw new AppError('totalSeats cannot be less than confirmed booked tickets', 409);
   }
 
-  updatePayload.totalSeats = totalSeats;
-  updatePayload.availableSeats = totalSeats - confirmedBookedSeats;
-  // Guard against concurrent bookings changing seat counts between read and update.
-  filter.totalSeats = existingEvent.totalSeats;
-  filter.availableSeats = existingEvent.availableSeats;
+  return {
+    capacityFields: {
+      totalSeats,
+      availableSeats: totalSeats - bookedSeats,
+    },
+    // Guard against concurrent bookings, cancellations, or seat edits between read and update.
+    inventoryGuard: {
+      totalSeats: existingEvent.totalSeats,
+      availableSeats: existingEvent.availableSeats,
+    },
+  };
 }
 
 /**
@@ -310,12 +320,16 @@ export async function updateEvent(id, input) {
   ensureEventIsEditable(existingEvent, now);
 
   const schedule = resolveUpdatedSchedule(existingEvent, input, now);
-  const updatePayload = buildEventUpdatePayload(input, schedule);
-  const filter = buildActiveEventFilter(id, now);
+  const { capacityFields, inventoryGuard } = resolveCapacityUpdate(existingEvent, input.totalSeats);
 
-  if (input.totalSeats !== undefined) {
-    await applySeatCapacityUpdate(id, existingEvent, input.totalSeats, updatePayload, filter);
-  }
+  const updatePayload = {
+    ...buildEventUpdatePayload(input, schedule),
+    ...capacityFields,
+  };
+  const filter = {
+    ...buildActiveEventFilter(id, now),
+    ...inventoryGuard,
+  };
 
   const updatedEvent = await eventRepository.updateByFilter(filter, updatePayload);
   if (!updatedEvent) {

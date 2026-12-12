@@ -12,3 +12,11 @@ export async function connectDB(uri) {
   await mongoose.connect(uri);
   return mongoose.connection;
 }
+
+/**
+ * Returns whether the default Mongoose connection is active.
+ * @returns {boolean}
+ */
+export function isDatabaseConnected() {
+  return mongoose.connection.readyState === 1;
+}

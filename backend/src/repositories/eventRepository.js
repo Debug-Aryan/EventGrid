@@ -1,3 +1,4 @@
+import { EVENT_ADMIN_STATUS } from '../constants/events.js';
 import Event from '../models/Event.js';
 
 const PUBLIC_EVENT_FIELDS =
@@ -15,8 +16,12 @@ export async function findPublicEvents(filter) {
  * Retrieves a single event by ID, selecting only public fields.
  * @param {string} id
  */
-export async function findPublicEventById(id) {
-  return Event.findById(id).select(PUBLIC_EVENT_FIELDS).lean();
+export async function findPublicEventById(id, session = null) {
+  const query = Event.findById(id).select(PUBLIC_EVENT_FIELDS);
+  if (session) {
+    query.session(session);
+  }
+  return query.lean();
 }
 
 /**
@@ -38,12 +43,17 @@ export async function create(eventData) {
 }
 
 async function findOneAndUpdatePublic(filter, update, session = null) {
-  const options = { new: true, runValidators: true };
+  const options = {
+    new: true,
+    runValidators: true,
+    lean: true,
+    projection: PUBLIC_EVENT_FIELDS,
+  };
   if (session) {
     options.session = session;
   }
 
-  return Event.findOneAndUpdate(filter, update, options).select(PUBLIC_EVENT_FIELDS).lean();
+  return Event.findOneAndUpdate(filter, update, options);
 }
 
 /**
@@ -77,6 +87,44 @@ export async function deleteById(id, session = null) {
   return Event.findByIdAndDelete(id, options).lean();
 }
 
+/**
+ * Atomically reserves seats for an upcoming published event inside a transaction.
+ * @param {string} eventId
+ * @param {number} tickets
+ * @param {Date} now
+ * @param {import('mongoose').ClientSession} session
+ */
+export async function reserveSeats(eventId, tickets, now, session) {
+  return findOneAndUpdatePublic(
+    {
+      _id: eventId,
+      adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
+      startTime: { $gt: now },
+      availableSeats: { $gte: tickets },
+    },
+    { $inc: { availableSeats: -tickets } },
+    session
+  );
+}
+
+/**
+ * Atomically restores availableSeats for an event whose startTime is still in the future.
+ * @param {string | import('mongoose').Types.ObjectId} eventId
+ * @param {number} ticketCount
+ * @param {Date} now
+ * @param {import('mongoose').ClientSession} session
+ */
+export async function restoreAvailableSeats(eventId, ticketCount, now, session) {
+  return findOneAndUpdatePublic(
+    {
+      _id: eventId,
+      startTime: { $gt: now },
+    },
+    { $inc: { availableSeats: ticketCount } },
+    session
+  );
+}
+
 export default {
   findPublicEvents,
   findPublicEventById,
@@ -85,4 +133,6 @@ export default {
   updateByFilter,
   incrementSeatsByFilter,
   deleteById,
+  reserveSeats,
+  restoreAvailableSeats,
 };
