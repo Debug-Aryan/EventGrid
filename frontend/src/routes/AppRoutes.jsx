@@ -2,6 +2,10 @@ import { Route, Routes } from 'react-router-dom';
 import AdminLayout from '../layouts/AdminLayout';
 import AuthLayout from '../layouts/AuthLayout';
 import PublicLayout from '../layouts/PublicLayout';
+import AdminCreateEventPage from '../pages/admin/AdminCreateEventPage';
+import AdminEventBookingsPage from '../pages/admin/AdminEventBookingsPage';
+import AdminEventsPage from '../pages/admin/AdminEventsPage';
+import AdminManageEventPage from '../pages/admin/AdminManageEventPage';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import EventDetailsPage from '../pages/public/EventDetailsPage';
@@ -62,42 +66,10 @@ export default function AppRoutes() {
       {/* Authenticated ADMIN routes */}
       <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
         <Route element={<AdminLayout />}>
-          <Route
-            path="/admin/events"
-            element={
-              <RoutePlaceholder
-                title="Admin Events Dashboard"
-                subtitle="Admin events dashboard placeholder for Phase 5."
-              />
-            }
-          />
-          <Route
-            path="/admin/events/new"
-            element={
-              <RoutePlaceholder
-                title="Create Event"
-                subtitle="Admin event creation placeholder for Phase 5."
-              />
-            }
-          />
-          <Route
-            path="/admin/events/:id"
-            element={
-              <RoutePlaceholder
-                title="Manage Event"
-                subtitle="Admin event detail & edit placeholder for Phase 5."
-              />
-            }
-          />
-          <Route
-            path="/admin/events/:id/bookings"
-            element={
-              <RoutePlaceholder
-                title="Event Bookings Audit"
-                subtitle="Admin event bookings audit placeholder for Phase 5."
-              />
-            }
-          />
+          <Route path="/admin/events" element={<AdminEventsPage />} />
+          <Route path="/admin/events/new" element={<AdminCreateEventPage />} />
+          <Route path="/admin/events/:id" element={<AdminManageEventPage />} />
+          <Route path="/admin/events/:id/bookings" element={<AdminEventBookingsPage />} />
         </Route>
       </Route>
 
