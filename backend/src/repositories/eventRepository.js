@@ -19,7 +19,27 @@ export async function findPublicEventById(id) {
   return Event.findById(id).select(PUBLIC_EVENT_FIELDS).lean();
 }
 
+/**
+ * Finds an event by its normalized eventCode.
+ * @param {string} eventCode
+ */
+export async function findByEventCode(eventCode) {
+  return Event.findOne({ eventCode: eventCode.trim().toUpperCase() })
+    .select(PUBLIC_EVENT_FIELDS)
+    .lean();
+}
+
+/**
+ * Persists a new event document in MongoDB.
+ * @param {object} eventData
+ */
+export async function create(eventData) {
+  return Event.create(eventData);
+}
+
 export default {
   findPublicEvents,
   findPublicEventById,
+  findByEventCode,
+  create,
 };

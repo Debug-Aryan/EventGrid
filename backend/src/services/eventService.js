@@ -132,8 +132,78 @@ export async function getEventById(id) {
   return sanitizePublicEvent(event);
 }
 
+/**
+ * Creates a new published event with initial availableSeats equal to totalSeats.
+ * @param {{
+ *   eventCode: string,
+ *   name: string,
+ *   description?: string,
+ *   venue: string,
+ *   category: string,
+ *   startTime: string,
+ *   endTime: string,
+ *   ticketPrice: number,
+ *   totalSeats: number
+ * }} input
+ */
+export async function createEvent({
+  eventCode,
+  name,
+  description,
+  venue,
+  category,
+  startTime,
+  endTime,
+  ticketPrice,
+  totalSeats,
+}) {
+  const normalizedEventCode = eventCode.trim().toUpperCase();
+  const parsedStartTime = new Date(startTime);
+  const parsedEndTime = new Date(endTime);
+
+  if (parsedStartTime <= new Date()) {
+    throw new AppError('startTime must be in the future', 400);
+  }
+
+  if (parsedEndTime <= parsedStartTime) {
+    throw new AppError('endTime must be after startTime', 400);
+  }
+
+  const existingEvent = await eventRepository.findByEventCode(normalizedEventCode);
+  if (existingEvent) {
+    throw new AppError('Event code already exists', 409);
+  }
+
+  try {
+    const createdEvent = await eventRepository.create({
+      eventCode: normalizedEventCode,
+      name: name.trim(),
+      description: typeof description === 'string' ? description.trim() : '',
+      venue: venue.trim(),
+      category,
+      startTime: parsedStartTime,
+      endTime: parsedEndTime,
+      ticketPrice,
+      totalSeats,
+      availableSeats: totalSeats,
+      adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
+      cancellationReason: null,
+      cancelledAt: null,
+    });
+
+    return sanitizePublicEvent(createdEvent);
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new AppError('Event code already exists', 409);
+    }
+
+    throw error;
+  }
+}
+
 export default {
   listEvents,
   searchEvents,
   getEventById,
+  createEvent,
 };

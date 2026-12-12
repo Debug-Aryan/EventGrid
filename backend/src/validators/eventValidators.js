@@ -1,4 +1,4 @@
-import { param, query } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import { EVENT_CATEGORIES } from '../constants/events.js';
 
 function optionalStringQuery(field, label) {
@@ -57,4 +57,98 @@ export const searchEventsValidator = [
 
 export const eventIdParamValidator = [
   param('id').isMongoId().withMessage('Invalid event ID format'),
+];
+
+const PROTECTED_EVENT_FIELDS = [
+  'adminStatus',
+  'availableSeats',
+  'cancellationReason',
+  'cancelledAt',
+  '_id',
+  'id',
+  'createdAt',
+  'updatedAt',
+];
+
+function requiredStringBody(field, label) {
+  return body(field)
+    .exists({ values: 'undefined' })
+    .withMessage(`${label} is required`)
+    .bail()
+    .isString()
+    .withMessage(`${label} must be a string`)
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage(`${label} is required`);
+}
+
+function requiredIsoDateBody(field) {
+  return body(field)
+    .exists({ values: 'undefined' })
+    .withMessage(`${field} is required`)
+    .bail()
+    .isString()
+    .withMessage(`${field} must be a valid ISO 8601 date`)
+    .bail()
+    .isISO8601({ strict: true })
+    .withMessage(`${field} must be a valid ISO 8601 date`);
+}
+
+export const createEventValidator = [
+  requiredStringBody('eventCode', 'eventCode'),
+  requiredStringBody('name', 'name'),
+
+  body('description')
+    .optional()
+    .isString()
+    .withMessage('description must be a string')
+    .bail()
+    .trim(),
+
+  requiredStringBody('venue', 'venue'),
+
+  requiredStringBody('category', 'category')
+    .bail()
+    .isIn(Object.values(EVENT_CATEGORIES))
+    .withMessage('Invalid event category'),
+
+  requiredIsoDateBody('startTime')
+    .bail()
+    .custom((startTime) => {
+      if (new Date(startTime) <= new Date()) {
+        throw new Error('startTime must be in the future');
+      }
+      return true;
+    }),
+
+  requiredIsoDateBody('endTime')
+    .bail()
+    .custom((endTime, { req }) => {
+      const { startTime } = req.body;
+      if (typeof startTime === 'string' && !Number.isNaN(Date.parse(startTime))) {
+        if (new Date(endTime) <= new Date(startTime)) {
+          throw new Error('endTime must be after startTime');
+        }
+      }
+      return true;
+    }),
+
+  body('ticketPrice')
+    .exists({ values: 'undefined' })
+    .withMessage('ticketPrice is required')
+    .bail()
+    .custom((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0)
+    .withMessage('ticketPrice must be a non-negative number'),
+
+  body('totalSeats')
+    .exists({ values: 'undefined' })
+    .withMessage('totalSeats is required')
+    .bail()
+    .custom((value) => typeof value === 'number' && Number.isInteger(value) && value >= 1)
+    .withMessage('totalSeats must be an integer greater than or equal to 1'),
+
+  ...PROTECTED_EVENT_FIELDS.map((field) =>
+    body(field).not().exists().withMessage(`${field} cannot be specified during event creation`)
+  ),
 ];

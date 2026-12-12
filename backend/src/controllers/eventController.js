@@ -60,3 +60,42 @@ export async function getEventDetails(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles POST /api/events requests.
+ */
+export async function createEvent(req, res, next) {
+  try {
+    const {
+      eventCode,
+      name,
+      description,
+      venue,
+      category,
+      startTime,
+      endTime,
+      ticketPrice,
+      totalSeats,
+    } = req.body;
+
+    const event = await eventService.createEvent({
+      eventCode,
+      name,
+      description,
+      venue,
+      category,
+      startTime,
+      endTime,
+      ticketPrice,
+      totalSeats,
+    });
+
+    return sendSuccess(res, {
+      statusCode: 201,
+      message: 'Event created successfully',
+      data: { event },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
