@@ -263,6 +263,23 @@ export const updateEventValidator = [
   ),
 ];
 
+function rejectUnsupportedBodyFields(allowedFields) {
+  const allowedSet = new Set(allowedFields);
+
+  return body().custom((value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('Request body must be a JSON object');
+    }
+
+    const unexpectedFields = Object.keys(value).filter((key) => !allowedSet.has(key));
+    if (unexpectedFields.length > 0) {
+      throw new Error(`Unsupported fields: ${unexpectedFields.join(', ')}`);
+    }
+
+    return true;
+  });
+}
+
 export const addSeatsValidator = [
   ...eventIdParamValidator,
 
@@ -272,16 +289,5 @@ export const addSeatsValidator = [
     message: 'additionalSeats must be an integer greater than or equal to 1',
   }),
 
-  body().custom((value) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      throw new Error('Request body must be a JSON object');
-    }
-
-    const unexpectedFields = Object.keys(value).filter((key) => key !== 'additionalSeats');
-    if (unexpectedFields.length > 0) {
-      throw new Error(`Unsupported fields: ${unexpectedFields.join(', ')}`);
-    }
-
-    return true;
-  }),
+  rejectUnsupportedBodyFields(['additionalSeats']),
 ];

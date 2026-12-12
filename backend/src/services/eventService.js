@@ -212,13 +212,21 @@ export async function createEvent(input) {
 
 const UPDATABLE_TRIMMED_STRING_FIELDS = ['name', 'description', 'venue'];
 
+function buildActiveEventFilter(id, now) {
+  return {
+    _id: id,
+    adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
+    endTime: { $gt: now },
+  };
+}
+
 function ensureEventIsEditable(existingEvent, now) {
   if (existingEvent.adminStatus === EVENT_ADMIN_STATUS.CANCELLED) {
-    throw new AppError('Cancelled events cannot be updated', 409);
+    throw new AppError('Cancelled events cannot be modified', 409);
   }
 
   if (new Date(existingEvent.endTime) <= now) {
-    throw new AppError('Completed events cannot be updated', 409);
+    throw new AppError('Completed events cannot be modified', 409);
   }
 }
 
@@ -302,11 +310,7 @@ export async function updateEvent(id, input) {
 
   const schedule = resolveUpdatedSchedule(existingEvent, input, now);
   const updatePayload = buildEventUpdatePayload(input, schedule);
-  const filter = {
-    _id: id,
-    adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
-    endTime: { $gt: now },
-  };
+  const filter = buildActiveEventFilter(id, now);
 
   if (input.totalSeats !== undefined) {
     await applySeatCapacityUpdate(id, existingEvent, input.totalSeats, updatePayload, filter);
@@ -332,20 +336,10 @@ export async function addSeats(id, additionalSeats) {
   }
 
   const now = new Date();
-  if (existingEvent.adminStatus === EVENT_ADMIN_STATUS.CANCELLED) {
-    throw new AppError('Seats cannot be added to cancelled events', 409);
-  }
-
-  if (new Date(existingEvent.endTime) <= now) {
-    throw new AppError('Seats cannot be added to completed events', 409);
-  }
+  ensureEventIsEditable(existingEvent, now);
 
   const updatedEvent = await eventRepository.incrementSeatsByFilter(
-    {
-      _id: id,
-      adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
-      endTime: { $gt: now },
-    },
+    buildActiveEventFilter(id, now),
     additionalSeats
   );
 

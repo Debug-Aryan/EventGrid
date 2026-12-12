@@ -37,15 +37,19 @@ export async function create(eventData) {
   return Event.create(eventData);
 }
 
+async function findOneAndUpdatePublic(filter, update) {
+  return Event.findOneAndUpdate(filter, update, { new: true, runValidators: true })
+    .select(PUBLIC_EVENT_FIELDS)
+    .lean();
+}
+
 /**
  * Atomically updates an event matching the filter and returns public fields.
  * @param {object} filter
  * @param {object} updateData
  */
 export async function updateByFilter(filter, updateData) {
-  return Event.findOneAndUpdate(filter, { $set: updateData }, { new: true, runValidators: true })
-    .select(PUBLIC_EVENT_FIELDS)
-    .lean();
+  return findOneAndUpdatePublic(filter, { $set: updateData });
 }
 
 /**
@@ -54,13 +58,9 @@ export async function updateByFilter(filter, updateData) {
  * @param {number} additionalSeats
  */
 export async function incrementSeatsByFilter(filter, additionalSeats) {
-  return Event.findOneAndUpdate(
-    filter,
-    { $inc: { totalSeats: additionalSeats, availableSeats: additionalSeats } },
-    { new: true, runValidators: true }
-  )
-    .select(PUBLIC_EVENT_FIELDS)
-    .lean();
+  return findOneAndUpdatePublic(filter, {
+    $inc: { totalSeats: additionalSeats, availableSeats: additionalSeats },
+  });
 }
 
 export default {
