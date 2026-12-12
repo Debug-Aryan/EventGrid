@@ -22,11 +22,19 @@ function toIsoTimestamp(value) {
   return value instanceof Date ? value.toISOString() : value;
 }
 
-function sanitizeBooking(booking, eventId = booking.eventId.toString()) {
+function resolvePopulatedRef(value) {
+  if (value?._id) {
+    return { populated: value, id: value._id.toString() };
+  }
+
+  return { populated: null, id: value.toString() };
+}
+
+function sanitizeBooking(booking, { userId, eventId } = {}) {
   return {
     id: booking._id.toString(),
-    userId: booking.userId.toString(),
-    eventId,
+    userId: userId ?? booking.userId.toString(),
+    eventId: eventId ?? booking.eventId.toString(),
     ticketCount: booking.ticketCount,
     unitPrice: booking.unitPrice,
     totalPrice: booking.totalPrice,
@@ -34,6 +42,14 @@ function sanitizeBooking(booking, eventId = booking.eventId.toString()) {
     bookedAt: toIsoTimestamp(booking.bookedAt),
     createdAt: toIsoTimestamp(booking.createdAt),
     updatedAt: toIsoTimestamp(booking.updatedAt),
+  };
+}
+
+function sanitizeBookingLifecycle(booking, overrides) {
+  return {
+    ...sanitizeBooking(booking, overrides),
+    cancelledAt: toIsoTimestamp(booking.cancelledAt ?? null),
+    refundStatus: booking.refundStatus ?? null,
   };
 }
 
@@ -175,13 +191,10 @@ export async function bookTickets({ userId, eventId, tickets, idempotencyKey }) 
 }
 
 function sanitizeBookingHistoryItem(booking) {
-  const populatedEvent = booking.eventId?._id ? booking.eventId : null;
-  const eventId = populatedEvent ? populatedEvent._id.toString() : booking.eventId.toString();
+  const { populated: populatedEvent, id: eventId } = resolvePopulatedRef(booking.eventId);
 
   return {
-    ...sanitizeBooking(booking, eventId),
-    cancelledAt: toIsoTimestamp(booking.cancelledAt ?? null),
-    refundStatus: booking.refundStatus ?? null,
+    ...sanitizeBookingLifecycle(booking, { eventId }),
     event: sanitizeEventSummary(populatedEvent),
   };
 }
@@ -193,14 +206,6 @@ function sanitizeBookingHistoryItem(booking) {
 export async function getMyBookings(userId) {
   const bookings = await bookingRepository.findByUserIdWithEvent(userId);
   return bookings.map(sanitizeBookingHistoryItem);
-}
-
-function sanitizeCancelledBooking(booking) {
-  return {
-    ...sanitizeBooking(booking),
-    cancelledAt: toIsoTimestamp(booking.cancelledAt ?? null),
-    refundStatus: booking.refundStatus ?? null,
-  };
 }
 
 function ensureBookingCanBeCancelled(existingBooking, userId, event, now) {
@@ -261,7 +266,7 @@ export async function cancelBooking({ bookingId, userId }) {
     executeBookingCancellation({ bookingId, userId }, session)
   );
 
-  return sanitizeCancelledBooking(cancelledBooking);
+  return sanitizeBookingLifecycle(cancelledBooking);
 }
 
 function sanitizeUserSummary(user) {
@@ -277,13 +282,10 @@ function sanitizeUserSummary(user) {
 }
 
 function sanitizeAdminBookingAuditItem(booking) {
-  const populatedUser = booking.userId?._id ? booking.userId : null;
-  const userId = populatedUser ? populatedUser._id.toString() : booking.userId.toString();
+  const { populated: populatedUser, id: userId } = resolvePopulatedRef(booking.userId);
 
   return {
-    ...sanitizeBooking({ ...booking, userId }),
-    cancelledAt: toIsoTimestamp(booking.cancelledAt ?? null),
-    refundStatus: booking.refundStatus ?? null,
+    ...sanitizeBookingLifecycle(booking, { userId }),
     user: sanitizeUserSummary(populatedUser),
   };
 }

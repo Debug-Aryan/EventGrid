@@ -79,15 +79,16 @@ export async function create(bookingData, session = null) {
   return session ? booking.save({ session }) : booking.save();
 }
 
+async function findSortedBookingsWithPopulate(filter, populatePath, populateFields) {
+  return Booking.find(filter).sort({ bookedAt: -1 }).populate(populatePath, populateFields).lean();
+}
+
 /**
  * Retrieves all bookings for a user ordered newest first with public event summary fields.
  * @param {string | mongoose.Types.ObjectId} userId
  */
 export async function findByUserIdWithEvent(userId) {
-  return Booking.find({ userId })
-    .sort({ bookedAt: -1 })
-    .populate('eventId', BOOKING_EVENT_SUMMARY_FIELDS)
-    .lean();
+  return findSortedBookingsWithPopulate({ userId }, 'eventId', BOOKING_EVENT_SUMMARY_FIELDS);
 }
 
 /**
@@ -131,10 +132,7 @@ export async function cancelConfirmedBookingById({ bookingId, userId, cancelledA
  * @param {string | mongoose.Types.ObjectId} eventId
  */
 export async function findByEventIdWithUser(eventId) {
-  return Booking.find({ eventId })
-    .sort({ bookedAt: -1 })
-    .populate('userId', BOOKING_USER_SUMMARY_FIELDS)
-    .lean();
+  return findSortedBookingsWithPopulate({ eventId }, 'userId', BOOKING_USER_SUMMARY_FIELDS);
 }
 
 export default {
