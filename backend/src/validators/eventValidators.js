@@ -72,6 +72,17 @@ const PROTECTED_EVENT_FIELDS = [
   'updatedAt',
 ];
 
+const UPDATABLE_EVENT_FIELDS = [
+  'name',
+  'description',
+  'venue',
+  'category',
+  'startTime',
+  'endTime',
+  'ticketPrice',
+  'totalSeats',
+];
+
 function requiredStringBody(field, label) {
   return body(field)
     .exists({ values: 'undefined' })
@@ -166,5 +177,108 @@ export const createEventValidator = [
 
   ...PROTECTED_EVENT_FIELDS.map((field) =>
     body(field).not().exists().withMessage(`${field} cannot be specified during event creation`)
+  ),
+];
+
+function optionalStrictNumberBody(field, { integer = false, min = 0, message }) {
+  return body(field)
+    .optional()
+    .custom((value) => {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return false;
+      }
+      if (integer && !Number.isInteger(value)) {
+        return false;
+      }
+      return value >= min;
+    })
+    .withMessage(message);
+}
+
+export const updateEventValidator = [
+  ...eventIdParamValidator,
+
+  body().custom((value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('Request body must be a non-empty JSON object');
+    }
+
+    const hasUpdatableField = UPDATABLE_EVENT_FIELDS.some((field) => value[field] !== undefined);
+    const hasProtectedField = PROTECTED_EVENT_FIELDS.some((field) => value[field] !== undefined);
+
+    if (!hasUpdatableField && !hasProtectedField) {
+      throw new Error('At least one updatable field is required');
+    }
+
+    return true;
+  }),
+
+  body('name')
+    .optional()
+    .isString()
+    .withMessage('name must be a string')
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage('name cannot be empty'),
+
+  body('description')
+    .optional()
+    .isString()
+    .withMessage('description must be a string')
+    .bail()
+    .trim(),
+
+  body('venue')
+    .optional()
+    .isString()
+    .withMessage('venue must be a string')
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage('venue cannot be empty'),
+
+  body('category')
+    .optional()
+    .isString()
+    .withMessage('Invalid event category')
+    .bail()
+    .trim()
+    .isIn(CATEGORY_VALUES)
+    .withMessage('Invalid event category'),
+
+  body('startTime')
+    .optional()
+    .isString()
+    .withMessage('startTime must be a valid ISO 8601 date')
+    .bail()
+    .isISO8601({ strict: true })
+    .withMessage('startTime must be a valid ISO 8601 date')
+    .bail()
+    .custom(ensureFutureStartTime),
+
+  body('endTime')
+    .optional()
+    .isString()
+    .withMessage('endTime must be a valid ISO 8601 date')
+    .bail()
+    .isISO8601({ strict: true })
+    .withMessage('endTime must be a valid ISO 8601 date')
+    .bail()
+    .custom(ensureEndAfterStart),
+
+  optionalStrictNumberBody('ticketPrice', {
+    min: 0,
+    message: 'ticketPrice must be a non-negative number',
+  }),
+
+  optionalStrictNumberBody('totalSeats', {
+    integer: true,
+    min: 1,
+    message: 'totalSeats must be an integer greater than or equal to 1',
+  }),
+
+  ...PROTECTED_EVENT_FIELDS.map((field) =>
+    body(field).not().exists().withMessage(`${field} cannot be updated directly`)
   ),
 ];

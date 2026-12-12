@@ -1,4 +1,5 @@
 import { EVENT_ADMIN_STATUS } from '../constants/events.js';
+import bookingRepository from '../repositories/bookingRepository.js';
 import eventRepository from '../repositories/eventRepository.js';
 import { AppError } from '../utils/AppError.js';
 
@@ -209,9 +210,101 @@ export async function createEvent(input) {
   }
 }
 
+/**
+ * Updates an existing non-cancelled, non-completed event while preserving booking integrity.
+ * @param {string} id
+ * @param {{
+ *   name?: string,
+ *   description?: string,
+ *   venue?: string,
+ *   category?: string,
+ *   startTime?: string,
+ *   endTime?: string,
+ *   ticketPrice?: number,
+ *   totalSeats?: number
+ * }} input
+ */
+export async function updateEvent(id, input) {
+  const existingEvent = await eventRepository.findPublicEventById(id);
+  if (!existingEvent) {
+    throw new AppError('Event not found', 404);
+  }
+
+  const now = new Date();
+  if (existingEvent.adminStatus === EVENT_ADMIN_STATUS.CANCELLED) {
+    throw new AppError('Cancelled events cannot be updated', 409);
+  }
+
+  if (new Date(existingEvent.endTime) <= now) {
+    throw new AppError('Completed events cannot be updated', 409);
+  }
+
+  const effectiveStartTime =
+    input.startTime !== undefined ? new Date(input.startTime) : new Date(existingEvent.startTime);
+  const effectiveEndTime =
+    input.endTime !== undefined ? new Date(input.endTime) : new Date(existingEvent.endTime);
+
+  if (input.startTime !== undefined && effectiveStartTime <= now) {
+    throw new AppError('startTime must be in the future', 400);
+  }
+
+  if (effectiveEndTime <= effectiveStartTime) {
+    throw new AppError('endTime must be after startTime', 400);
+  }
+
+  const updatePayload = {};
+  if (input.name !== undefined) {
+    updatePayload.name = input.name.trim();
+  }
+  if (input.description !== undefined) {
+    updatePayload.description = input.description.trim();
+  }
+  if (input.venue !== undefined) {
+    updatePayload.venue = input.venue.trim();
+  }
+  if (input.category !== undefined) {
+    updatePayload.category = input.category;
+  }
+  if (input.startTime !== undefined) {
+    updatePayload.startTime = effectiveStartTime;
+  }
+  if (input.endTime !== undefined) {
+    updatePayload.endTime = effectiveEndTime;
+  }
+  if (input.ticketPrice !== undefined) {
+    updatePayload.ticketPrice = input.ticketPrice;
+  }
+
+  const filter = {
+    _id: id,
+    adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
+    endTime: { $gt: now },
+  };
+
+  if (input.totalSeats !== undefined) {
+    const confirmedBookedSeats = await bookingRepository.countConfirmedTicketsByEventId(id);
+    if (input.totalSeats < confirmedBookedSeats) {
+      throw new AppError('totalSeats cannot be less than confirmed booked tickets', 409);
+    }
+
+    updatePayload.totalSeats = input.totalSeats;
+    updatePayload.availableSeats = input.totalSeats - confirmedBookedSeats;
+    filter.totalSeats = existingEvent.totalSeats;
+    filter.availableSeats = existingEvent.availableSeats;
+  }
+
+  const updatedEvent = await eventRepository.updateByFilter(filter, updatePayload);
+  if (!updatedEvent) {
+    throw new AppError('Event could not be updated due to a state or inventory conflict', 409);
+  }
+
+  return sanitizePublicEvent(updatedEvent);
+}
+
 export default {
   listEvents,
   searchEvents,
   getEventById,
   createEvent,
+  updateEvent,
 };

@@ -99,3 +99,32 @@ export async function createEvent(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles PUT /api/events/:id requests.
+ */
+export async function updateEvent(req, res, next) {
+  try {
+    const { name, description, venue, category, startTime, endTime, ticketPrice, totalSeats } =
+      req.body;
+
+    const event = await eventService.updateEvent(req.params.id, {
+      name,
+      description,
+      venue,
+      category,
+      startTime,
+      endTime,
+      ticketPrice,
+      totalSeats,
+    });
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Event updated successfully',
+      data: { event },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}

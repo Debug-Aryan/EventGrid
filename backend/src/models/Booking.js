@@ -1,17 +1,17 @@
-const mongoose = require("mongoose");
+import mongoose from 'mongoose';
 
 const bookingSchema = new mongoose.Schema(
   {
     userId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       required: true,
       immutable: true,
     },
 
     eventId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Event",
+      ref: 'Event',
       required: true,
       immutable: true,
     },
@@ -22,7 +22,7 @@ const bookingSchema = new mongoose.Schema(
       min: 1,
       validate: {
         validator: Number.isInteger,
-        message: "Ticket count must be a whole number.",
+        message: 'Ticket count must be a whole number.',
       },
     },
 
@@ -49,8 +49,8 @@ const bookingSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["CONFIRMED", "CANCELLED"],
-      default: "CONFIRMED",
+      enum: ['CONFIRMED', 'CANCELLED'],
+      default: 'CONFIRMED',
       required: true,
     },
 
@@ -61,29 +61,25 @@ const bookingSchema = new mongoose.Schema(
 
     refundStatus: {
       type: String,
-      enum: ["REFUNDED", null],
+      enum: ['REFUNDED', null],
       default: null,
     },
   },
   {
     timestamps: true,
-    collection: "bookings",
+    collection: 'bookings',
   }
 );
 
 // Price snapshot validation
-bookingSchema.pre("validate", function () {
-  if (
-    this.ticketCount != null &&
-    this.unitPrice != null &&
-    this.totalPrice != null
-  ) {
+bookingSchema.pre('validate', function () {
+  if (this.ticketCount != null && this.unitPrice != null && this.totalPrice != null) {
     const expectedTotal = this.ticketCount * this.unitPrice;
 
     if (this.totalPrice !== expectedTotal) {
       this.invalidate(
-        "totalPrice",
-        "Total price must equal ticket count multiplied by unit price."
+        'totalPrice',
+        'Total price must equal ticket count multiplied by unit price.'
       );
     }
   }
@@ -94,4 +90,4 @@ bookingSchema.index({ userId: 1, bookedAt: -1 });
 bookingSchema.index({ eventId: 1, status: 1 });
 bookingSchema.index({ userId: 1, status: 1 });
 
-module.exports = mongoose.model("Booking", bookingSchema);
+export default mongoose.model('Booking', bookingSchema);

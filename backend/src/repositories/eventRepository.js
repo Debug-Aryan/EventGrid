@@ -37,9 +37,21 @@ export async function create(eventData) {
   return Event.create(eventData);
 }
 
+/**
+ * Atomically updates an event matching the filter and returns public fields.
+ * @param {object} filter
+ * @param {object} updateData
+ */
+export async function updateByFilter(filter, updateData) {
+  return Event.findOneAndUpdate(filter, { $set: updateData }, { new: true, runValidators: true })
+    .select(PUBLIC_EVENT_FIELDS)
+    .lean();
+}
+
 export default {
   findPublicEvents,
   findPublicEventById,
   findByEventCode,
   create,
+  updateByFilter,
 };
