@@ -1,49 +1,53 @@
 import { query } from 'express-validator';
 import { EVENT_CATEGORIES } from '../constants/events.js';
 
-export const searchEventsValidator = [
-  query('name').optional().isString().withMessage('Name must be a string').bail().trim(),
+function optionalStringQuery(field, label) {
+  return query(field).optional().isString().withMessage(`${label} must be a string`).bail().trim();
+}
 
-  query('venue').optional().isString().withMessage('Venue must be a string').bail().trim(),
+function optionalIsoDateQuery(field) {
+  return query(field).optional().isISO8601({ strict: true }).withMessage(`Invalid ${field} format`);
+}
 
-  query('category')
+function optionalNonNegativeNumberQuery(field) {
+  return query(field)
     .optional()
-    .isString()
-    .withMessage('Category must be a string')
+    .isFloat({ min: 0 })
+    .withMessage(`${field} must be a non-negative number`);
+}
+
+export const searchEventsValidator = [
+  optionalStringQuery('name', 'Name'),
+
+  optionalStringQuery('venue', 'Venue'),
+
+  optionalStringQuery('category', 'Category')
     .bail()
-    .trim()
     .isIn(Object.values(EVENT_CATEGORIES))
     .withMessage('Invalid event category'),
 
-  query('startDate').optional().isISO8601({ strict: true }).withMessage('Invalid startDate format'),
+  optionalIsoDateQuery('startDate'),
 
-  query('endDate')
-    .optional()
-    .isISO8601({ strict: true })
-    .withMessage('Invalid endDate format')
+  optionalIsoDateQuery('endDate')
     .bail()
     .custom((endDate, { req }) => {
-      if (req.query.startDate && !Number.isNaN(Date.parse(req.query.startDate))) {
-        if (new Date(req.query.startDate) > new Date(endDate)) {
+      const { startDate } = req.query;
+      if (startDate && !Number.isNaN(Date.parse(startDate))) {
+        if (new Date(startDate) > new Date(endDate)) {
           throw new Error('startDate cannot be after endDate');
         }
       }
       return true;
     }),
 
-  query('minPrice')
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage('minPrice must be a non-negative number'),
+  optionalNonNegativeNumberQuery('minPrice'),
 
-  query('maxPrice')
-    .optional()
-    .isFloat({ min: 0 })
-    .withMessage('maxPrice must be a non-negative number')
+  optionalNonNegativeNumberQuery('maxPrice')
     .bail()
     .custom((maxPrice, { req }) => {
-      if (req.query.minPrice !== undefined && !Number.isNaN(Number(req.query.minPrice))) {
-        if (Number(req.query.minPrice) > Number(maxPrice)) {
+      const { minPrice } = req.query;
+      if (minPrice !== undefined && minPrice !== '' && !Number.isNaN(Number(minPrice))) {
+        if (Number(minPrice) > Number(maxPrice)) {
           throw new Error('minPrice cannot be greater than maxPrice');
         }
       }

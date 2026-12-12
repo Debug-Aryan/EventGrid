@@ -31,6 +31,66 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function buildCaseInsensitiveRegex(value) {
+  if (typeof value !== 'string' || !value.trim()) {
+    return undefined;
+  }
+
+  return new RegExp(escapeRegex(value.trim()), 'i');
+}
+
+function buildRangeFilter(min, max, parseValue) {
+  const hasMin = min !== undefined && min !== '';
+  const hasMax = max !== undefined && max !== '';
+
+  if (!hasMin && !hasMax) {
+    return undefined;
+  }
+
+  const range = {};
+  if (hasMin) {
+    range.$gte = parseValue(min);
+  }
+  if (hasMax) {
+    range.$lte = parseValue(max);
+  }
+
+  return range;
+}
+
+function buildSearchFilter(
+  { name, venue, category, startDate, endDate, minPrice, maxPrice } = {},
+  now = new Date()
+) {
+  const filter = buildPublicEventFilter(now);
+
+  const nameRegex = buildCaseInsensitiveRegex(name);
+  if (nameRegex) {
+    filter.name = nameRegex;
+  }
+
+  const venueRegex = buildCaseInsensitiveRegex(venue);
+  if (venueRegex) {
+    filter.venue = venueRegex;
+  }
+
+  if (category) {
+    filter.category = category;
+  }
+
+  const startTimeRange = buildRangeFilter(startDate, endDate, (value) => new Date(value));
+  if (startTimeRange) {
+    filter.startTime = startTimeRange;
+  }
+
+  const ticketPriceRange = buildRangeFilter(minPrice, maxPrice, Number);
+  if (ticketPriceRange) {
+    filter.ticketPrice = ticketPriceRange;
+  }
+
+  return filter;
+}
+
 /**
  * Lists all publicly visible (published and not completed) events using server UTC time.
  */
@@ -52,49 +112,8 @@ export async function listEvents() {
  *   maxPrice?: string | number
  * }} filters
  */
-export async function searchEvents({
-  name,
-  venue,
-  category,
-  startDate,
-  endDate,
-  minPrice,
-  maxPrice,
-} = {}) {
-  const filter = buildPublicEventFilter(new Date());
-
-  if (typeof name === 'string' && name.trim()) {
-    filter.name = new RegExp(escapeRegex(name.trim()), 'i');
-  }
-
-  if (typeof venue === 'string' && venue.trim()) {
-    filter.venue = new RegExp(escapeRegex(venue.trim()), 'i');
-  }
-
-  if (category) {
-    filter.category = category;
-  }
-
-  if (startDate || endDate) {
-    filter.startTime = {};
-    if (startDate) {
-      filter.startTime.$gte = new Date(startDate);
-    }
-    if (endDate) {
-      filter.startTime.$lte = new Date(endDate);
-    }
-  }
-
-  if (minPrice !== undefined || maxPrice !== undefined) {
-    filter.ticketPrice = {};
-    if (minPrice !== undefined) {
-      filter.ticketPrice.$gte = Number(minPrice);
-    }
-    if (maxPrice !== undefined) {
-      filter.ticketPrice.$lte = Number(maxPrice);
-    }
-  }
-
+export async function searchEvents(filters = {}) {
+  const filter = buildSearchFilter(filters, new Date());
   const events = await eventRepository.findPublicEvents(filter);
   return events.map(sanitizePublicEvent);
 }
