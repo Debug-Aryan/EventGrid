@@ -262,3 +262,26 @@ export const updateEventValidator = [
     body(field).not().exists().withMessage(`${field} cannot be updated directly`)
   ),
 ];
+
+export const addSeatsValidator = [
+  ...eventIdParamValidator,
+
+  requiredNumberBody('additionalSeats', {
+    integer: true,
+    min: 1,
+    message: 'additionalSeats must be an integer greater than or equal to 1',
+  }),
+
+  body().custom((value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('Request body must be a JSON object');
+    }
+
+    const unexpectedFields = Object.keys(value).filter((key) => key !== 'additionalSeats');
+    if (unexpectedFields.length > 0) {
+      throw new Error(`Unsupported fields: ${unexpectedFields.join(', ')}`);
+    }
+
+    return true;
+  }),
+];

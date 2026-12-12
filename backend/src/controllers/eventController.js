@@ -128,3 +128,20 @@ export async function updateEvent(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles POST /api/events/:id/add-seats requests.
+ */
+export async function addSeats(req, res, next) {
+  try {
+    const event = await eventService.addSeats(req.params.id, req.body.additionalSeats);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Event seats added successfully',
+      data: { event },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}

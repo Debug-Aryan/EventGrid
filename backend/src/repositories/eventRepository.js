@@ -48,10 +48,26 @@ export async function updateByFilter(filter, updateData) {
     .lean();
 }
 
+/**
+ * Atomically increments totalSeats and availableSeats for an event matching the filter.
+ * @param {object} filter
+ * @param {number} additionalSeats
+ */
+export async function incrementSeatsByFilter(filter, additionalSeats) {
+  return Event.findOneAndUpdate(
+    filter,
+    { $inc: { totalSeats: additionalSeats, availableSeats: additionalSeats } },
+    { new: true, runValidators: true }
+  )
+    .select(PUBLIC_EVENT_FIELDS)
+    .lean();
+}
+
 export default {
   findPublicEvents,
   findPublicEventById,
   findByEventCode,
   create,
   updateByFilter,
+  incrementSeatsByFilter,
 };

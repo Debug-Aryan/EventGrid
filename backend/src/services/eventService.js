@@ -320,10 +320,47 @@ export async function updateEvent(id, input) {
   return sanitizePublicEvent(updatedEvent);
 }
 
+/**
+ * Atomically increases totalSeats and availableSeats for an active event.
+ * @param {string} id
+ * @param {number} additionalSeats
+ */
+export async function addSeats(id, additionalSeats) {
+  const existingEvent = await eventRepository.findPublicEventById(id);
+  if (!existingEvent) {
+    throw new AppError('Event not found', 404);
+  }
+
+  const now = new Date();
+  if (existingEvent.adminStatus === EVENT_ADMIN_STATUS.CANCELLED) {
+    throw new AppError('Seats cannot be added to cancelled events', 409);
+  }
+
+  if (new Date(existingEvent.endTime) <= now) {
+    throw new AppError('Seats cannot be added to completed events', 409);
+  }
+
+  const updatedEvent = await eventRepository.incrementSeatsByFilter(
+    {
+      _id: id,
+      adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
+      endTime: { $gt: now },
+    },
+    additionalSeats
+  );
+
+  if (!updatedEvent) {
+    throw new AppError('Event could not be updated due to a state conflict', 409);
+  }
+
+  return sanitizePublicEvent(updatedEvent);
+}
+
 export default {
   listEvents,
   searchEvents,
   getEventById,
   createEvent,
   updateEvent,
+  addSeats,
 };

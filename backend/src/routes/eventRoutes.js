@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { ROLES } from '../constants/roles.js';
 import {
+  addSeats,
   createEvent,
   getEventDetails,
   listEvents,
@@ -11,6 +12,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import {
+  addSeatsValidator,
   createEventValidator,
   eventIdParamValidator,
   searchEventsValidator,
@@ -37,6 +39,14 @@ router.put(
   updateEventValidator,
   validateRequest,
   updateEvent
+);
+router.post(
+  '/:id/add-seats',
+  authenticate,
+  authorize(ROLES.ADMIN),
+  addSeatsValidator,
+  validateRequest,
+  addSeats
 );
 
 export default router;
