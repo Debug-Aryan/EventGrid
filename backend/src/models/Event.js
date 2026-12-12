@@ -1,4 +1,5 @@
-const mongoose = require("mongoose");
+import mongoose from 'mongoose';
+import { EVENT_ADMIN_STATUS, EVENT_CATEGORIES } from '../constants/events.js';
 
 const eventSchema = new mongoose.Schema(
   {
@@ -18,7 +19,7 @@ const eventSchema = new mongoose.Schema(
 
     description: {
       type: String,
-      default: "",
+      default: '',
       trim: true,
     },
 
@@ -31,7 +32,7 @@ const eventSchema = new mongoose.Schema(
     category: {
       type: String,
       required: true,
-      enum: ["CONCERT", "CONFERENCE", "SPORTS", "THEATRE"],
+      enum: Object.values(EVENT_CATEGORIES),
     },
 
     startTime: {
@@ -56,7 +57,7 @@ const eventSchema = new mongoose.Schema(
       min: 1,
       validate: {
         validator: Number.isInteger,
-        message: "Total seats must be an integer.",
+        message: 'Total seats must be an integer.',
       },
     },
 
@@ -66,14 +67,14 @@ const eventSchema = new mongoose.Schema(
       min: 0,
       validate: {
         validator: Number.isInteger,
-        message: "Available seats must be an integer.",
+        message: 'Available seats must be an integer.',
       },
     },
 
     adminStatus: {
       type: String,
-      enum: ["PUBLISHED", "CANCELLED"],
-      default: "PUBLISHED",
+      enum: Object.values(EVENT_ADMIN_STATUS),
+      default: EVENT_ADMIN_STATUS.PUBLISHED,
       required: true,
     },
 
@@ -89,21 +90,14 @@ const eventSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    collection: "events",
+    collection: 'events',
   }
 );
 
 // Event-level validation
-eventSchema.pre("validate", function () {
-  if (
-    this.startTime &&
-    this.endTime &&
-    this.endTime <= this.startTime
-  ) {
-    this.invalidate(
-      "endTime",
-      "End time must be after start time."
-    );
+eventSchema.pre('validate', function () {
+  if (this.startTime && this.endTime && this.endTime <= this.startTime) {
+    this.invalidate('endTime', 'End time must be after start time.');
   }
 
   if (
@@ -111,10 +105,7 @@ eventSchema.pre("validate", function () {
     this.availableSeats != null &&
     this.availableSeats > this.totalSeats
   ) {
-    this.invalidate(
-      "availableSeats",
-      "Available seats cannot exceed total seats."
-    );
+    this.invalidate('availableSeats', 'Available seats cannot exceed total seats.');
   }
 });
 
@@ -122,6 +113,15 @@ eventSchema.pre("validate", function () {
 eventSchema.index({ startTime: 1 });
 eventSchema.index({ category: 1, startTime: 1 });
 eventSchema.index({ venue: 1 });
-eventSchema.index({ name: "text" });
+eventSchema.index({ name: 'text' });
 
-module.exports = mongoose.model("Event", eventSchema);
+eventSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    ret.id = ret._id.toString();
+    delete ret._id;
+    delete ret.__v;
+    return ret;
+  },
+});
+
+export default mongoose.model('Event', eventSchema);
