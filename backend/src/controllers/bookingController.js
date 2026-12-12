@@ -22,3 +22,20 @@ export async function bookTickets(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles GET /api/bookings/me requests.
+ */
+export async function getMyBookings(req, res, next) {
+  try {
+    const bookings = await bookingService.getMyBookings(req.user.id);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Bookings retrieved successfully',
+      data: { bookings },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}

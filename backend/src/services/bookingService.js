@@ -156,6 +156,48 @@ export async function bookTickets({ userId, eventId, tickets, idempotencyKey }) 
   }
 }
 
+function sanitizeBookingHistoryItem(booking) {
+  const populatedEvent = booking.eventId && booking.eventId._id ? booking.eventId : null;
+  const eventId = populatedEvent ? populatedEvent._id.toString() : booking.eventId.toString();
+
+  return {
+    id: booking._id.toString(),
+    userId: booking.userId.toString(),
+    eventId,
+    ticketCount: booking.ticketCount,
+    unitPrice: booking.unitPrice,
+    totalPrice: booking.totalPrice,
+    status: booking.status,
+    bookedAt: toIsoTimestamp(booking.bookedAt),
+    cancelledAt: toIsoTimestamp(booking.cancelledAt ?? null),
+    refundStatus: booking.refundStatus ?? null,
+    createdAt: toIsoTimestamp(booking.createdAt),
+    updatedAt: toIsoTimestamp(booking.updatedAt),
+    event: populatedEvent
+      ? {
+          id: populatedEvent._id.toString(),
+          eventCode: populatedEvent.eventCode,
+          name: populatedEvent.name,
+          venue: populatedEvent.venue,
+          category: populatedEvent.category,
+          startTime: toIsoTimestamp(populatedEvent.startTime),
+          endTime: toIsoTimestamp(populatedEvent.endTime),
+          adminStatus: populatedEvent.adminStatus,
+        }
+      : null,
+  };
+}
+
+/**
+ * Retrieves the authenticated user's booking history ordered newest first.
+ * @param {string} userId
+ */
+export async function getMyBookings(userId) {
+  const bookings = await bookingRepository.findByUserIdWithEvent(userId);
+  return bookings.map(sanitizeBookingHistoryItem);
+}
+
 export default {
   bookTickets,
+  getMyBookings,
 };
