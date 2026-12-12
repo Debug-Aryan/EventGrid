@@ -4,6 +4,8 @@ import AuthLayout from '../layouts/AuthLayout';
 import PublicLayout from '../layouts/PublicLayout';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
+import EventDetailsPage from '../pages/public/EventDetailsPage';
+import EventsPage from '../pages/public/EventsPage';
 import GuestOnlyRoute from './GuestOnlyRoute';
 import ProtectedRoute from './ProtectedRoute';
 
@@ -28,24 +30,8 @@ export default function AppRoutes() {
     <Routes>
       {/* Public routes */}
       <Route element={<PublicLayout />}>
-        <Route
-          path="/"
-          element={
-            <RoutePlaceholder
-              title="EventGrid"
-              subtitle="Phase 1 foundation ready. Event discovery will be implemented in Phase 3."
-            />
-          }
-        />
-        <Route
-          path="/events/:id"
-          element={
-            <RoutePlaceholder
-              title="Event Details"
-              subtitle="Event details route placeholder for Phase 3."
-            />
-          }
-        />
+        <Route path="/" element={<EventsPage />} />
+        <Route path="/events/:id" element={<EventDetailsPage />} />
         <Route
           path="/forbidden"
           element={
