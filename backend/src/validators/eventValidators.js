@@ -1,6 +1,8 @@
 import { body, param, query } from 'express-validator';
 import { EVENT_CATEGORIES } from '../constants/events.js';
 
+const CATEGORY_VALUES = Object.values(EVENT_CATEGORIES);
+
 function optionalStringQuery(field, label) {
   return query(field).optional().isString().withMessage(`${label} must be a string`).bail().trim();
 }
@@ -23,7 +25,7 @@ export const searchEventsValidator = [
 
   optionalStringQuery('category', 'Category')
     .bail()
-    .isIn(Object.values(EVENT_CATEGORIES))
+    .isIn(CATEGORY_VALUES)
     .withMessage('Invalid event category'),
 
   optionalIsoDateQuery('startDate'),
@@ -95,6 +97,40 @@ function requiredIsoDateBody(field) {
     .withMessage(`${field} must be a valid ISO 8601 date`);
 }
 
+function requiredNumberBody(field, { integer = false, min = 0, message }) {
+  return body(field)
+    .exists({ values: 'undefined' })
+    .withMessage(`${field} is required`)
+    .bail()
+    .custom((value) => {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return false;
+      }
+      if (integer && !Number.isInteger(value)) {
+        return false;
+      }
+      return value >= min;
+    })
+    .withMessage(message);
+}
+
+function ensureFutureStartTime(startTime) {
+  if (new Date(startTime) <= new Date()) {
+    throw new Error('startTime must be in the future');
+  }
+  return true;
+}
+
+function ensureEndAfterStart(endTime, { req }) {
+  const { startTime } = req.body;
+  if (typeof startTime === 'string' && !Number.isNaN(Date.parse(startTime))) {
+    if (new Date(endTime) <= new Date(startTime)) {
+      throw new Error('endTime must be after startTime');
+    }
+  }
+  return true;
+}
+
 export const createEventValidator = [
   requiredStringBody('eventCode', 'eventCode'),
   requiredStringBody('name', 'name'),
@@ -110,43 +146,23 @@ export const createEventValidator = [
 
   requiredStringBody('category', 'category')
     .bail()
-    .isIn(Object.values(EVENT_CATEGORIES))
+    .isIn(CATEGORY_VALUES)
     .withMessage('Invalid event category'),
 
-  requiredIsoDateBody('startTime')
-    .bail()
-    .custom((startTime) => {
-      if (new Date(startTime) <= new Date()) {
-        throw new Error('startTime must be in the future');
-      }
-      return true;
-    }),
+  requiredIsoDateBody('startTime').bail().custom(ensureFutureStartTime),
 
-  requiredIsoDateBody('endTime')
-    .bail()
-    .custom((endTime, { req }) => {
-      const { startTime } = req.body;
-      if (typeof startTime === 'string' && !Number.isNaN(Date.parse(startTime))) {
-        if (new Date(endTime) <= new Date(startTime)) {
-          throw new Error('endTime must be after startTime');
-        }
-      }
-      return true;
-    }),
+  requiredIsoDateBody('endTime').bail().custom(ensureEndAfterStart),
 
-  body('ticketPrice')
-    .exists({ values: 'undefined' })
-    .withMessage('ticketPrice is required')
-    .bail()
-    .custom((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0)
-    .withMessage('ticketPrice must be a non-negative number'),
+  requiredNumberBody('ticketPrice', {
+    min: 0,
+    message: 'ticketPrice must be a non-negative number',
+  }),
 
-  body('totalSeats')
-    .exists({ values: 'undefined' })
-    .withMessage('totalSeats is required')
-    .bail()
-    .custom((value) => typeof value === 'number' && Number.isInteger(value) && value >= 1)
-    .withMessage('totalSeats must be an integer greater than or equal to 1'),
+  requiredNumberBody('totalSeats', {
+    integer: true,
+    min: 1,
+    message: 'totalSeats must be an integer greater than or equal to 1',
+  }),
 
   ...PROTECTED_EVENT_FIELDS.map((field) =>
     body(field).not().exists().withMessage(`${field} cannot be specified during event creation`)

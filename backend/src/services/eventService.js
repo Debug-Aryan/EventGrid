@@ -2,6 +2,8 @@ import { EVENT_ADMIN_STATUS } from '../constants/events.js';
 import eventRepository from '../repositories/eventRepository.js';
 import { AppError } from '../utils/AppError.js';
 
+const DUPLICATE_EVENT_CODE_MESSAGE = 'Event code already exists';
+
 function buildPublicEventFilter(now) {
   return {
     adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
@@ -132,6 +134,43 @@ export async function getEventById(id) {
   return sanitizePublicEvent(event);
 }
 
+function validateEventSchedule(startTime, endTime) {
+  const parsedStartTime = new Date(startTime);
+  const parsedEndTime = new Date(endTime);
+
+  if (parsedStartTime <= new Date()) {
+    throw new AppError('startTime must be in the future', 400);
+  }
+
+  if (parsedEndTime <= parsedStartTime) {
+    throw new AppError('endTime must be after startTime', 400);
+  }
+
+  return { parsedStartTime, parsedEndTime };
+}
+
+function buildNewEventPayload(
+  { name, description, venue, category, ticketPrice, totalSeats },
+  normalizedEventCode,
+  { parsedStartTime, parsedEndTime }
+) {
+  return {
+    eventCode: normalizedEventCode,
+    name: name.trim(),
+    description: typeof description === 'string' ? description.trim() : '',
+    venue: venue.trim(),
+    category,
+    startTime: parsedStartTime,
+    endTime: parsedEndTime,
+    ticketPrice,
+    totalSeats,
+    availableSeats: totalSeats,
+    adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
+    cancellationReason: null,
+    cancelledAt: null,
+  };
+}
+
 /**
  * Creates a new published event with initial availableSeats equal to totalSeats.
  * @param {{
@@ -146,55 +185,24 @@ export async function getEventById(id) {
  *   totalSeats: number
  * }} input
  */
-export async function createEvent({
-  eventCode,
-  name,
-  description,
-  venue,
-  category,
-  startTime,
-  endTime,
-  ticketPrice,
-  totalSeats,
-}) {
-  const normalizedEventCode = eventCode.trim().toUpperCase();
-  const parsedStartTime = new Date(startTime);
-  const parsedEndTime = new Date(endTime);
-
-  if (parsedStartTime <= new Date()) {
-    throw new AppError('startTime must be in the future', 400);
-  }
-
-  if (parsedEndTime <= parsedStartTime) {
-    throw new AppError('endTime must be after startTime', 400);
-  }
+export async function createEvent(input) {
+  const normalizedEventCode = input.eventCode.trim().toUpperCase();
+  const schedule = validateEventSchedule(input.startTime, input.endTime);
 
   const existingEvent = await eventRepository.findByEventCode(normalizedEventCode);
   if (existingEvent) {
-    throw new AppError('Event code already exists', 409);
+    throw new AppError(DUPLICATE_EVENT_CODE_MESSAGE, 409);
   }
 
   try {
-    const createdEvent = await eventRepository.create({
-      eventCode: normalizedEventCode,
-      name: name.trim(),
-      description: typeof description === 'string' ? description.trim() : '',
-      venue: venue.trim(),
-      category,
-      startTime: parsedStartTime,
-      endTime: parsedEndTime,
-      ticketPrice,
-      totalSeats,
-      availableSeats: totalSeats,
-      adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
-      cancellationReason: null,
-      cancelledAt: null,
-    });
+    const createdEvent = await eventRepository.create(
+      buildNewEventPayload(input, normalizedEventCode, schedule)
+    );
 
     return sanitizePublicEvent(createdEvent);
   } catch (error) {
     if (error.code === 11000) {
-      throw new AppError('Event code already exists', 409);
+      throw new AppError(DUPLICATE_EVENT_CODE_MESSAGE, 409);
     }
 
     throw error;
