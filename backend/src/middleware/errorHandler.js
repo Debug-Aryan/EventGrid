@@ -1,14 +1,35 @@
 import { sendError } from '../utils/apiResponse.js';
 
+function getDuplicateKeyMessage(err) {
+  const keys = { ...err.keyPattern, ...err.keyValue };
+
+  if (Object.hasOwn(keys, 'email')) {
+    return 'Email is already registered';
+  }
+
+  if (Object.hasOwn(keys, 'eventCode')) {
+    return 'Event code already exists';
+  }
+
+  if (Object.hasOwn(keys, 'userId') && Object.hasOwn(keys, 'key')) {
+    return 'Duplicate booking request';
+  }
+
+  return 'Duplicate resource conflict';
+}
+
 function normalizeError(err) {
   if (err.code === 11000) {
-    const message = err.keyPattern?.eventCode
-      ? 'Event code already exists'
-      : 'Email is already registered';
-
     return {
       statusCode: 409,
-      message,
+      message: getDuplicateKeyMessage(err),
+    };
+  }
+
+  if (err.name === 'CastError') {
+    return {
+      statusCode: 400,
+      message: err.kind === 'ObjectId' ? 'Invalid identifier format' : 'Invalid parameter format',
     };
   }
 

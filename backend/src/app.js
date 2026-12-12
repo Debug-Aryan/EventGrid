@@ -9,6 +9,7 @@ import authRoutes from './routes/authRoutes.js';
 import bookingRoutes from './routes/bookingRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';
 import healthRoutes from './routes/healthRoutes.js';
+import { sendError } from './utils/apiResponse.js';
 
 /**
  * Builds an Express application with centralized security headers, rate limiting, and routes.
@@ -43,7 +44,10 @@ export function createApp({
   app.use('/api/events', ...writeMiddleware, eventRoutes);
 
   app.use((_req, res) => {
-    res.status(404).json({ message: 'Route not found' });
+    return sendError(res, {
+      statusCode: 404,
+      message: 'Route not found',
+    });
   });
 
   app.use(errorHandler);
