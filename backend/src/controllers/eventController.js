@@ -145,3 +145,20 @@ export async function addSeats(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles POST /api/events/:id/cancel requests.
+ */
+export async function cancelEvent(req, res, next) {
+  try {
+    const event = await eventService.cancelEvent(req.params.id, req.body.cancellationReason);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Event cancelled successfully',
+      data: { event },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}

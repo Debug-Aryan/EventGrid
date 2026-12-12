@@ -37,19 +37,23 @@ export async function create(eventData) {
   return Event.create(eventData);
 }
 
-async function findOneAndUpdatePublic(filter, update) {
-  return Event.findOneAndUpdate(filter, update, { new: true, runValidators: true })
-    .select(PUBLIC_EVENT_FIELDS)
-    .lean();
+async function findOneAndUpdatePublic(filter, update, session = null) {
+  const options = { new: true, runValidators: true };
+  if (session) {
+    options.session = session;
+  }
+
+  return Event.findOneAndUpdate(filter, update, options).select(PUBLIC_EVENT_FIELDS).lean();
 }
 
 /**
  * Atomically updates an event matching the filter and returns public fields.
  * @param {object} filter
  * @param {object} updateData
+ * @param {import('mongoose').ClientSession | null} [session]
  */
-export async function updateByFilter(filter, updateData) {
-  return findOneAndUpdatePublic(filter, { $set: updateData });
+export async function updateByFilter(filter, updateData, session = null) {
+  return findOneAndUpdatePublic(filter, { $set: updateData }, session);
 }
 
 /**

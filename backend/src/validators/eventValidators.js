@@ -291,3 +291,11 @@ export const addSeatsValidator = [
 
   rejectUnsupportedBodyFields(['additionalSeats']),
 ];
+
+export const cancelEventValidator = [
+  ...eventIdParamValidator,
+
+  requiredStringBody('cancellationReason', 'cancellationReason'),
+
+  rejectUnsupportedBodyFields(['cancellationReason']),
+];
