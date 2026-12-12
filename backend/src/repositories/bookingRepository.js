@@ -89,10 +89,48 @@ export async function findByUserIdWithEvent(userId) {
     .lean();
 }
 
+/**
+ * Finds a single booking by ID with an optional transaction session.
+ * @param {string} bookingId
+ * @param {mongoose.ClientSession | null} [session]
+ */
+export async function findById(bookingId, session = null) {
+  const query = Booking.findById(bookingId);
+  if (session) {
+    query.session(session);
+  }
+  return query.lean();
+}
+
+/**
+ * Atomically transitions an owner's CONFIRMED booking to CANCELLED with REFUNDED status.
+ * @param {{ bookingId: string, userId: string, cancelledAt: Date }} params
+ * @param {mongoose.ClientSession} session
+ */
+export async function cancelConfirmedBookingById({ bookingId, userId, cancelledAt }, session) {
+  return Booking.findOneAndUpdate(
+    {
+      _id: bookingId,
+      userId,
+      status: 'CONFIRMED',
+    },
+    {
+      $set: {
+        status: 'CANCELLED',
+        cancelledAt,
+        refundStatus: 'REFUNDED',
+      },
+    },
+    { new: true, session }
+  ).lean();
+}
+
 export default {
   countConfirmedTicketsByEventId,
   cancelConfirmedBookingsByEventId,
   hasBookingsForEvent,
   create,
   findByUserIdWithEvent,
+  findById,
+  cancelConfirmedBookingById,
 };

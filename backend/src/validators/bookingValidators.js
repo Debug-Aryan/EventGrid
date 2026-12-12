@@ -1,4 +1,4 @@
-import { header } from 'express-validator';
+import { header, param } from 'express-validator';
 import {
   eventIdParamValidator,
   rejectUnsupportedBodyFields,
@@ -26,4 +26,8 @@ export const bookTicketsValidator = [
   }),
 
   rejectUnsupportedBodyFields(['tickets']),
+];
+
+export const bookingIdParamValidator = [
+  param('id').isMongoId().withMessage('Invalid booking ID format'),
 ];

@@ -39,3 +39,23 @@ export async function getMyBookings(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles POST /api/bookings/:id/cancel requests.
+ */
+export async function cancelBooking(req, res, next) {
+  try {
+    const booking = await bookingService.cancelBooking({
+      bookingId: req.params.id,
+      userId: req.user.id,
+    });
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Booking cancelled successfully',
+      data: { booking },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}

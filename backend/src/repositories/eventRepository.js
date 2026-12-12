@@ -43,12 +43,17 @@ export async function create(eventData) {
 }
 
 async function findOneAndUpdatePublic(filter, update, session = null) {
-  const options = { new: true, runValidators: true };
+  const options = {
+    new: true,
+    runValidators: true,
+    lean: true,
+    projection: PUBLIC_EVENT_FIELDS,
+  };
   if (session) {
     options.session = session;
   }
 
-  return Event.findOneAndUpdate(filter, update, options).select(PUBLIC_EVENT_FIELDS).lean();
+  return Event.findOneAndUpdate(filter, update, options);
 }
 
 /**
@@ -102,6 +107,24 @@ export async function reserveSeats(eventId, tickets, now, session) {
   );
 }
 
+/**
+ * Atomically restores availableSeats for an event whose startTime is still in the future.
+ * @param {string | import('mongoose').Types.ObjectId} eventId
+ * @param {number} ticketCount
+ * @param {Date} now
+ * @param {import('mongoose').ClientSession} session
+ */
+export async function restoreAvailableSeats(eventId, ticketCount, now, session) {
+  return findOneAndUpdatePublic(
+    {
+      _id: eventId,
+      startTime: { $gt: now },
+    },
+    { $inc: { availableSeats: ticketCount } },
+    session
+  );
+}
+
 export default {
   findPublicEvents,
   findPublicEventById,
@@ -111,4 +134,5 @@ export default {
   incrementSeatsByFilter,
   deleteById,
   reserveSeats,
+  restoreAvailableSeats,
 };
