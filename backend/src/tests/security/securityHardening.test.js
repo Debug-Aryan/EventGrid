@@ -7,10 +7,11 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import * as appModule from '../../app.js';
+import { parseCorsOrigin } from '../../config/env.js';
 import { EVENT_ADMIN_STATUS, EVENT_CATEGORIES } from '../../constants/events.js';
 import { ROLES } from '../../constants/roles.js';
 import Event from '../../models/Event.js';
-import { startServer } from '../../server.js';
+import { shutdownServer, startServer } from '../../server.js';
 
 const LOCAL_MONGOD_PATH = 'C:\\Program Files\\MongoDB\\Server\\8.0\\bin\\mongod.exe';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -488,6 +489,93 @@ describe('Backend Security Hardening', () => {
           database: 'disconnected',
         }),
       });
+    });
+  });
+
+  describe('Reverse-proxy & deployment readiness', () => {
+    it('15. Trusts first proxy hop so rate limiter tracks X-Forwarded-For client IPs independently', async () => {
+      // Arrange
+      const limitedApp = getRateLimitedTestApp({
+        enableRateLimit: true,
+        rateLimitWindowMs: 60000,
+        authRateLimitMax: 1,
+        writeRateLimitMax: 60,
+      });
+
+      // Act
+      const clientAFirst = await request(limitedApp)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '203.0.113.10')
+        .send({});
+      const clientASecond = await request(limitedApp)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '203.0.113.10')
+        .send({});
+      const clientBFirst = await request(limitedApp)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '203.0.113.20')
+        .send({});
+
+      // Assert
+      expect(limitedApp.get('trust proxy')).toBe(1);
+      expect(clientAFirst.status).toBe(400);
+      expect(clientASecond.status).toBe(429);
+      expect(clientBFirst.status).toBe(400);
+    });
+
+    it('16. Normalizes trailing slashes and comma-separated origins in CORS_ORIGIN', async () => {
+      // Arrange
+      const multiOriginApp = getRateLimitedTestApp({
+        enableRateLimit: false,
+        corsOrigin: parseCorsOrigin('https://eventgrid.vercel.app/, http://localhost:5173/ '),
+      });
+
+      // Act
+      const allowedProd = await request(multiOriginApp)
+        .get('/api/health')
+        .set('Origin', 'https://eventgrid.vercel.app');
+      const allowedLocal = await request(multiOriginApp)
+        .get('/api/health')
+        .set('Origin', 'http://localhost:5173');
+      const disallowed = await request(multiOriginApp)
+        .get('/api/health')
+        .set('Origin', 'https://evil.example.com');
+
+      // Assert
+      expect(parseCorsOrigin(undefined)).toBe('http://localhost:5173');
+      expect(parseCorsOrigin('https://eventgrid.vercel.app/')).toBe('https://eventgrid.vercel.app');
+      expect(allowedProd.headers['access-control-allow-origin']).toBe(
+        'https://eventgrid.vercel.app'
+      );
+      expect(allowedLocal.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+      expect(disallowed.headers['access-control-allow-origin']).toBeUndefined();
+    });
+
+    it('17. Gracefully closes the HTTP server and disconnects Mongoose via shutdownServer', async () => {
+      // Arrange
+      await mongoose.disconnect();
+      const server = await startServer({
+        nodeEnv: 'production',
+        mongodbUri: mongoUri,
+        jwtSecret: 'prod-secret-key',
+        port: 0,
+      });
+
+      try {
+        // Act
+        await shutdownServer(server);
+
+        // Assert
+        expect(server.listening).toBe(false);
+        expect(mongoose.connection.readyState).toBe(0);
+      } finally {
+        if (server.listening) {
+          await new Promise((resolve) => server.close(resolve));
+        }
+        if (mongoose.connection.readyState === 0) {
+          await mongoose.connect(mongoUri);
+        }
+      }
     });
   });
 });

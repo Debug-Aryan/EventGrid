@@ -18,8 +18,12 @@ export function createApp({
   rateLimitWindowMs = env.rateLimitWindowMs,
   authRateLimitMax = env.authRateLimitMax,
   writeRateLimitMax = env.writeRateLimitMax,
+  corsOrigin = env.corsOrigin,
 } = {}) {
   const app = express();
+  // Trust the first reverse-proxy hop (e.g. Render) so rate limiting uses the real client IP.
+  app.set('trust proxy', 1);
+
   const { authMiddleware, writeMiddleware } = createRateLimiters({
     enableRateLimit,
     rateLimitWindowMs,
@@ -30,7 +34,7 @@ export function createApp({
   app.use(helmet());
   app.use(
     cors({
-      origin: env.corsOrigin,
+      origin: corsOrigin,
       credentials: true,
     })
   );

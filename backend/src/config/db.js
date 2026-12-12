@@ -20,3 +20,12 @@ export async function connectDB(uri) {
 export function isDatabaseConnected() {
   return mongoose.connection.readyState === 1;
 }
+
+/**
+ * Closes the active Mongoose connection when open.
+ */
+export async function disconnectDB() {
+  if (mongoose.connection.readyState !== 0) {
+    await mongoose.disconnect();
+  }
+}

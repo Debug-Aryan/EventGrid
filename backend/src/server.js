@@ -1,5 +1,5 @@
 import app from './app.js';
-import { connectDB } from './config/db.js';
+import { connectDB, disconnectDB } from './config/db.js';
 import env, { validateProductionEnv } from './config/env.js';
 import { seedAdmin } from './scripts/seedAdmin.js';
 
@@ -45,6 +45,43 @@ export async function startServer({
   }
 }
 
+/**
+ * Gracefully closes the HTTP server and active database connection.
+ * @param {import('node:http').Server | null | undefined} httpServer
+ */
+export async function shutdownServer(httpServer) {
+  if (httpServer && httpServer.listening) {
+    await new Promise((resolve) => httpServer.close(resolve));
+  }
+
+  await disconnectDB();
+}
+
+function registerShutdownHandlers(serverPromise) {
+  let isShuttingDown = false;
+
+  const handleSignal = async (signal) => {
+    if (isShuttingDown) {
+      return;
+    }
+    isShuttingDown = true;
+    console.log(`Received ${signal}. Shutting down gracefully...`);
+
+    try {
+      const httpServer = await serverPromise;
+      await shutdownServer(httpServer);
+      process.exit(0);
+    } catch (error) {
+      console.error('Error during graceful shutdown:', error.message);
+      process.exit(1);
+    }
+  };
+
+  process.once('SIGTERM', () => handleSignal('SIGTERM'));
+  process.once('SIGINT', () => handleSignal('SIGINT'));
+}
+
 if (env.nodeEnv !== 'test') {
-  startServer();
+  const serverPromise = startServer();
+  registerShutdownHandlers(serverPromise);
 }
