@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import BookingPanel from '../../components/bookings/BookingPanel';
 import AlertBanner from '../../components/common/AlertBanner';
 import Spinner from '../../components/common/Spinner';
 import StatusBadge from '../../components/common/StatusBadge';
@@ -72,7 +73,7 @@ function LifecycleBanner({ derivedState, event }) {
   return null;
 }
 
-function RoleSidebar({ event, derivedState, eventId }) {
+function RoleSidebar({ event, derivedState, eventId, onEventRefresh }) {
   const { isAuthenticated, isAdmin, isUser } = useAuth();
   const priceDisplay = formatCurrency(event?.ticketPrice);
   const safePath = `/events/${encodeURIComponent(String(eventId || ''))}`;
@@ -105,25 +106,7 @@ function RoleSidebar({ event, derivedState, eventId }) {
 
   if (isUser) {
     return (
-      <aside className="eg-card rounded-2xl p-6 shadow-sm">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-base font-bold text-[var(--color-text-primary)]">Book Tickets</h2>
-          <span className="text-xl font-extrabold text-[var(--color-text-primary)]">
-            {priceDisplay}
-          </span>
-        </div>
-
-        <div className="mt-4 rounded-xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg)] p-5 text-center">
-          <p className="text-sm font-medium text-[var(--color-text-primary)]">
-            Ticket booking will be available here.
-          </p>
-          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            {derivedState === EVENT_STATES.OPEN
-              ? 'This event is open for upcoming reservations.'
-              : `Current status: ${STATUS_BADGE_MAP[derivedState]?.label || 'Unavailable'}.`}
-          </p>
-        </div>
-      </aside>
+      <BookingPanel key={event?.id || eventId} event={event} onEventRefresh={onEventRefresh} />
     );
   }
 
@@ -214,6 +197,18 @@ export default function EventDetailsPage() {
   const handleRetry = useCallback(() => {
     setRetryCount((prev) => prev + 1);
   }, []);
+
+  const refreshEvent = useCallback(async () => {
+    const activeRequestId = requestIdRef.current;
+    try {
+      const updated = await eventService.getEventById(id);
+      if (updated && activeRequestId === requestIdRef.current) {
+        setEvent(updated);
+      }
+    } catch {
+      // Keep current view stable if background refresh fails
+    }
+  }, [id]);
 
   if (isLoading) {
     return (
@@ -488,7 +483,12 @@ export default function EventDetailsPage() {
         {/* Role-Aware Sidebar */}
         <div className="lg:col-span-1">
           <div className="lg:sticky lg:top-24">
-            <RoleSidebar event={event} derivedState={derivedState} eventId={event.id || id} />
+            <RoleSidebar
+              event={event}
+              derivedState={derivedState}
+              eventId={event.id || id}
+              onEventRefresh={refreshEvent}
+            />
           </div>
         </div>
       </div>

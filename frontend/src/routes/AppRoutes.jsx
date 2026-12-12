@@ -6,6 +6,7 @@ import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import EventDetailsPage from '../pages/public/EventDetailsPage';
 import EventsPage from '../pages/public/EventsPage';
+import MyBookingsPage from '../pages/user/MyBookingsPage';
 import GuestOnlyRoute from './GuestOnlyRoute';
 import ProtectedRoute from './ProtectedRoute';
 
@@ -54,15 +55,7 @@ export default function AppRoutes() {
       {/* Authenticated USER routes */}
       <Route element={<ProtectedRoute allowedRoles={['USER']} />}>
         <Route element={<PublicLayout />}>
-          <Route
-            path="/my-bookings"
-            element={
-              <RoutePlaceholder
-                title="My Bookings"
-                subtitle="User bookings route placeholder for Phase 4."
-              />
-            }
-          />
+          <Route path="/my-bookings" element={<MyBookingsPage />} />
         </Route>
       </Route>
 
