@@ -17,3 +17,29 @@ export async function listEvents(_req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles GET /api/events/search requests.
+ */
+export async function searchEvents(req, res, next) {
+  try {
+    const { name, venue, category, startDate, endDate, minPrice, maxPrice } = req.query;
+    const events = await eventService.searchEvents({
+      name,
+      venue,
+      category,
+      startDate,
+      endDate,
+      minPrice,
+      maxPrice,
+    });
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Events retrieved successfully',
+      data: { events },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
