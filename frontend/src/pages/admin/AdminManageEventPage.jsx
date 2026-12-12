@@ -11,7 +11,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import { useToast } from '../../hooks/useToast';
 import adminService from '../../services/adminService';
 import eventService from '../../services/eventService';
-import { getCategoryMeta } from '../../utils/categoryAssets';
+import { getEventCategoryMeta } from '../../utils/categoryAssets';
 import { parseApiError } from '../../utils/errorParser';
 import { canAdminModifyEvent, EVENT_STATES, getDerivedEventState } from '../../utils/eventStatus';
 import {
@@ -185,7 +185,7 @@ export default function AdminManageEventPage() {
     );
   }
 
-  const categoryMeta = getCategoryMeta(event.category);
+  const categoryMeta = getEventCategoryMeta(event);
   const derivedState = getDerivedEventState(event, referenceNowMs);
   const statusBadge = STATUS_BADGE_MAP[derivedState] || {
     label: 'Unavailable',

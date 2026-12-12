@@ -175,12 +175,12 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="eg-card rounded-2xl p-6 shadow-sm sm:p-8">
-      <div className="mb-6">
+    <div className="eg-card rounded-2xl p-6 sm:p-7">
+      <div className="mb-5">
         <h2 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
           Welcome Back
         </h2>
-        <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
+        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Sign in to continue your EventGrid journey.
         </p>
       </div>
@@ -190,11 +190,11 @@ export default function LoginPage() {
           variant={formFeedback.variant}
           message={formFeedback.message}
           onDismiss={() => setFormFeedback(null)}
-          className="mb-5"
+          className="mb-4"
         />
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
           <label htmlFor={emailId} className="eg-label">
             Email Address <span className="text-[var(--color-error)]">*</span>
@@ -310,7 +310,7 @@ export default function LoginPage() {
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-[var(--color-text-secondary)]">
+      <p className="mt-5 text-center text-sm text-[var(--color-text-secondary)]">
         Don&apos;t have an account?{' '}
         <Link
           to="/register"

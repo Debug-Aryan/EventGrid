@@ -237,7 +237,7 @@ export default function RegisterPage() {
 
   if (registeredEmail) {
     return (
-      <div className="eg-card rounded-2xl p-6 shadow-sm sm:p-8">
+      <div className="eg-card rounded-2xl p-6 sm:p-7">
         <div className="rounded-xl border border-[var(--color-success-border)] bg-[var(--color-success-bg)] p-6 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-[var(--color-success)]">
             <svg className="h-6 w-6" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -268,12 +268,12 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="eg-card rounded-2xl p-6 shadow-sm sm:p-8">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
+    <div className="eg-card rounded-2xl p-5 sm:p-7">
+      <div className="mb-4">
+        <h2 className="text-xl font-bold tracking-tight text-[var(--color-text-primary)] sm:text-2xl">
           Create Your Account
         </h2>
-        <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
+        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
           Join EventGrid and discover experiences worth remembering.
         </p>
       </div>
@@ -283,11 +283,11 @@ export default function RegisterPage() {
           variant={formFeedback.variant}
           message={formFeedback.message}
           onDismiss={() => setFormFeedback(null)}
-          className="mb-5"
+          className="mb-4"
         />
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <div>
           <label htmlFor={nameId} className="eg-label">
             Full Name <span className="text-[var(--color-error)]">*</span>
@@ -322,7 +322,7 @@ export default function RegisterPage() {
               placeholder="Enter your full name"
               aria-invalid={Boolean(fieldErrors.name)}
               aria-describedby={fieldErrors.name ? nameErrorId : undefined}
-              className={`eg-input pl-10 ${
+              className={`eg-input py-2 pl-10 ${
                 fieldErrors.name
                   ? 'border-[var(--color-error)] focus:border-[var(--color-error)] focus:ring-red-500/20'
                   : ''
@@ -373,7 +373,7 @@ export default function RegisterPage() {
               placeholder="Enter your email address"
               aria-invalid={Boolean(fieldErrors.email)}
               aria-describedby={fieldErrors.email ? emailErrorId : undefined}
-              className={`eg-input pl-10 ${
+              className={`eg-input py-2 pl-10 ${
                 fieldErrors.email
                   ? 'border-[var(--color-error)] focus:border-[var(--color-error)] focus:ring-red-500/20'
                   : ''
@@ -423,7 +423,7 @@ export default function RegisterPage() {
               aria-describedby={
                 fieldErrors.password ? `${passwordHintId} ${passwordErrorId}` : passwordHintId
               }
-              className={`eg-input pr-10 pl-10 ${
+              className={`eg-input py-2 pr-10 pl-10 ${
                 fieldErrors.password
                   ? 'border-[var(--color-error)] focus:border-[var(--color-error)] focus:ring-red-500/20'
                   : ''
@@ -516,7 +516,7 @@ export default function RegisterPage() {
               placeholder="Re-enter your password"
               aria-invalid={Boolean(fieldErrors.confirmPassword)}
               aria-describedby={fieldErrors.confirmPassword ? confirmPasswordErrorId : undefined}
-              className={`eg-input pr-10 pl-10 ${
+              className={`eg-input py-2 pr-10 pl-10 ${
                 fieldErrors.confirmPassword
                   ? 'border-[var(--color-error)] focus:border-[var(--color-error)] focus:ring-red-500/20'
                   : ''
@@ -550,7 +550,7 @@ export default function RegisterPage() {
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-[var(--color-text-secondary)]">
+      <p className="mt-4 text-center text-sm text-[var(--color-text-secondary)]">
         Already have an account?{' '}
         <Link
           to="/login"

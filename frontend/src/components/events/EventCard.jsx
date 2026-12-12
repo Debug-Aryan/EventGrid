@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import StatusBadge from '../common/StatusBadge';
-import { getCategoryMeta } from '../../utils/categoryAssets';
+import { getEventCategoryMeta } from '../../utils/categoryAssets';
 import { EVENT_STATES, getDerivedEventState } from '../../utils/eventStatus';
 import {
   calculateSeatAvailabilityPercentage,
@@ -46,7 +46,7 @@ export default function EventCard({ event }) {
   }
 
   const eventId = event.id || event._id || '';
-  const categoryMeta = getCategoryMeta(event.category);
+  const categoryMeta = getEventCategoryMeta(event);
   const derivedState = getDerivedEventState(event);
   const statusConfig = STATUS_BADGE_MAP[derivedState] || {
     label: 'Unavailable',
@@ -71,7 +71,7 @@ export default function EventCard({ event }) {
   return (
     <Link
       to={`/events/${encodeURIComponent(String(eventId))}`}
-      className="group eg-card flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)]/45 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+      className="group eg-card eg-card-interactive flex h-full flex-col overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
     >
       <div className="relative aspect-[16/9] w-full overflow-hidden bg-[var(--color-surface-muted)]">
         <img

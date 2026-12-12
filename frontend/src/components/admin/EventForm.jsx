@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import AlertBanner from '../common/AlertBanner';
+import CustomSelect from '../common/CustomSelect';
 import Spinner from '../common/Spinner';
 import { EVENT_CATEGORIES, getCategoryMeta } from '../../utils/categoryAssets';
 import { parseApiError } from '../../utils/errorParser';
@@ -265,6 +266,15 @@ export default function EventForm({
     }
   };
 
+  const categoryOptions = useMemo(
+    () =>
+      CATEGORY_LIST.map((cat) => ({
+        value: cat,
+        label: `${getCategoryMeta(cat).label} (${cat})`,
+      })),
+    []
+  );
+
   const previewPrice = Number(values.ticketPrice);
   const previewSeats = Number(values.totalSeats);
 
@@ -327,21 +337,16 @@ export default function EventForm({
           <label htmlFor={`${idPrefix}-category`} className="eg-label">
             Category <span className="text-[var(--color-error)]">*</span>
           </label>
-          <select
+          <CustomSelect
             id={`${idPrefix}-category`}
             name="category"
             disabled={isLocked}
+            invalid={Boolean(fieldErrors.category)}
             value={values.category}
-            onChange={(e) => handleFieldChange('category', e.target.value)}
-            aria-invalid={Boolean(fieldErrors.category)}
-            className={`eg-input ${fieldErrors.category ? 'border-[var(--color-error)]' : ''}`.trim()}
-          >
-            {CATEGORY_LIST.map((cat) => (
-              <option key={cat} value={cat}>
-                {getCategoryMeta(cat).label} ({cat})
-              </option>
-            ))}
-          </select>
+            options={categoryOptions}
+            onChange={(nextValue) => handleFieldChange('category', nextValue)}
+            ariaLabel="Event category"
+          />
           {fieldErrors.category && (
             <p role="alert" className="mt-1 text-xs font-medium text-[var(--color-error)]">
               {fieldErrors.category}

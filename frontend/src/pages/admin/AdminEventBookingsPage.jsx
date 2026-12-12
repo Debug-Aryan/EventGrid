@@ -2,11 +2,12 @@ import axios from 'axios';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AlertBanner from '../../components/common/AlertBanner';
+import CustomSelect from '../../components/common/CustomSelect';
 import Spinner from '../../components/common/Spinner';
 import StatusBadge from '../../components/common/StatusBadge';
 import adminService from '../../services/adminService';
 import eventService from '../../services/eventService';
-import { getCategoryMeta } from '../../utils/categoryAssets';
+import { getEventCategoryMeta } from '../../utils/categoryAssets';
 import { parseApiError } from '../../utils/errorParser';
 import { EVENT_STATES, getDerivedEventState } from '../../utils/eventStatus';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
@@ -187,7 +188,7 @@ export default function AdminEventBookingsPage() {
     );
   }
 
-  const categoryMeta = getCategoryMeta(event?.category);
+  const categoryMeta = getEventCategoryMeta(event);
   const derivedState = getDerivedEventState(event, referenceNowMs);
   const statusBadge = EVENT_STATUS_BADGE_MAP[derivedState] || {
     label: 'Unavailable',
@@ -320,8 +321,8 @@ export default function AdminEventBookingsPage() {
       </div>
 
       {/* Audit Records Table */}
-      <section className="eg-card overflow-hidden">
-        <div className="border-b border-[var(--color-border)] p-5">
+      <section className="eg-card">
+        <div className="rounded-t-xl border-b border-[var(--color-border)] p-5">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <h3 className="text-base font-bold text-[var(--color-text-primary)]">
@@ -351,18 +352,15 @@ export default function AdminEventBookingsPage() {
                 <label htmlFor="audit-status-filter" className="sr-only">
                   Filter by booking status
                 </label>
-                <select
+                <CustomSelect
                   id="audit-status-filter"
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="eg-input py-2 text-xs"
-                >
-                  {BOOKING_STATUS_FILTERS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  options={BOOKING_STATUS_FILTERS}
+                  onChange={setStatusFilter}
+                  size="sm"
+                  ariaLabel="Filter by booking status"
+                  className="sm:min-w-[145px]"
+                />
               </div>
             </div>
           </div>
@@ -392,7 +390,7 @@ export default function AdminEventBookingsPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-b-xl">
             <table className="w-full min-w-[960px] divide-y divide-[var(--color-border)] text-left text-sm">
               <thead className="bg-[var(--color-bg)] text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
                 <tr>

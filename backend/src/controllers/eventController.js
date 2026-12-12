@@ -19,6 +19,23 @@ export async function listEvents(_req, res, next) {
 }
 
 /**
+ * Handles GET /api/admin/events requests.
+ */
+export async function listAdminEvents(_req, res, next) {
+  try {
+    const events = await eventService.listAdminEvents();
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Admin events retrieved successfully',
+      data: { events },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
  * Handles GET /api/events/search requests.
  */
 export async function searchEvents(req, res, next) {

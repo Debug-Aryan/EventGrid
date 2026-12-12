@@ -61,6 +61,16 @@ export async function deleteEvent(id) {
 }
 
 /**
+ * Retrieves all events across all lifecycle states including past and cancelled events (ADMIN only).
+ * @param {{ signal?: AbortSignal }} [options]
+ * @returns {Promise<Array<object>>}
+ */
+export async function listAllEvents({ signal } = {}) {
+  const response = await axiosClient.get('/admin/events', { signal });
+  return Array.isArray(response.data?.data?.events) ? response.data.data.events : [];
+}
+
+/**
  * Retrieves all booking records (CONFIRMED & CANCELLED) with attendee summaries for an event (ADMIN only).
  * @param {string} id
  * @param {{ signal?: AbortSignal }} [options]
@@ -72,6 +82,7 @@ export async function getEventBookings(id, { signal } = {}) {
 }
 
 const adminService = {
+  listAllEvents,
   createEvent,
   updateEvent,
   addSeats,

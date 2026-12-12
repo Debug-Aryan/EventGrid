@@ -13,6 +13,13 @@ export async function findPublicEvents(filter) {
 }
 
 /**
+ * Retrieves all events across all lifecycle states for admin management, newest startTime first.
+ */
+export async function findAllAdminEvents() {
+  return Event.find({}).select(PUBLIC_EVENT_FIELDS).sort({ startTime: -1 }).lean();
+}
+
+/**
  * Retrieves a single event by ID, selecting only public fields.
  * @param {string} id
  */
@@ -127,6 +134,7 @@ export async function restoreAvailableSeats(eventId, ticketCount, now, session) 
 
 export default {
   findPublicEvents,
+  findAllAdminEvents,
   findPublicEventById,
   findByEventCode,
   create,

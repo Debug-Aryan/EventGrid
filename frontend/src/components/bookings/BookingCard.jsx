@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import StatusBadge from '../common/StatusBadge';
-import { getCategoryMeta } from '../../utils/categoryAssets';
+import { getEventCategoryMeta } from '../../utils/categoryAssets';
 import { canUserCancelBooking } from '../../utils/eventStatus';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 
@@ -24,7 +24,7 @@ export default function BookingCard({ booking, referenceNowMs, onRequestCancel }
 
   const event = booking.event && typeof booking.event === 'object' ? booking.event : null;
   const eventId = event?.id || booking.eventId || null;
-  const categoryMeta = getCategoryMeta(event?.category);
+  const categoryMeta = getEventCategoryMeta(event || { id: eventId });
   const statusBadge = getBookingStatusBadge(booking.status);
   const isConfirmed = booking.status === 'CONFIRMED';
   const isCancelled = booking.status === 'CANCELLED';
@@ -33,7 +33,7 @@ export default function BookingCard({ booking, referenceNowMs, onRequestCancel }
   const eventHref = eventId ? `/events/${encodeURIComponent(String(eventId))}` : null;
 
   return (
-    <article className="eg-card overflow-hidden rounded-2xl transition-shadow duration-150 hover:shadow-sm">
+    <article className="eg-card eg-card-interactive overflow-hidden rounded-2xl">
       <div className="flex flex-col sm:flex-row">
         {/* Category visual */}
         <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-[var(--color-surface-muted)] sm:aspect-auto sm:w-44">

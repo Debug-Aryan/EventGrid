@@ -85,16 +85,19 @@ export default function ToastContainer({ toasts = [], onDismiss }) {
     <div
       aria-label="Notifications"
       aria-live="polite"
-      className="pointer-events-none fixed top-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
+      className="pointer-events-none fixed inset-x-0 top-4 z-50 mx-auto flex w-full max-w-md flex-col items-center gap-2.5 px-4"
     >
       {toasts.map((toast) => {
         const style = TOAST_STYLES[toast.type] || TOAST_STYLES.info;
+        const hasTimer = typeof toast.duration === 'number' && toast.duration > 0;
 
         return (
           <div
             key={toast.id}
             role={style.role}
-            className={`pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-xl border p-3.5 shadow-lg ${style.container}`}
+            className={`pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-xl border p-3.5 shadow-lg ${
+              toast.isExiting ? 'eg-toast-exit' : 'eg-toast-enter'
+            } ${style.container}`}
           >
             <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${style.accent}`} />
             <ToastIcon type={toast.type} className={`mt-0.5 ml-1 h-5 w-5 shrink-0 ${style.icon}`} />
@@ -128,6 +131,13 @@ export default function ToastContainer({ toasts = [], onDismiss }) {
                 />
               </svg>
             </button>
+            {hasTimer && (
+              <span
+                aria-hidden="true"
+                style={{ animationDuration: `${toast.duration}ms` }}
+                className={`eg-toast-progress absolute inset-x-0 bottom-0 h-0.5 ${style.accent}`}
+              />
+            )}
           </div>
         );
       })}

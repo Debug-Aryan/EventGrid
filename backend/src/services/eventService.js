@@ -106,6 +106,14 @@ export async function listEvents() {
 }
 
 /**
+ * Lists all events across all lifecycle states (including completed and cancelled) for admins.
+ */
+export async function listAdminEvents() {
+  const events = await eventRepository.findAllAdminEvents();
+  return events.map(sanitizePublicEvent);
+}
+
+/**
  * Searches publicly visible events matching the supplied filter criteria using AND semantics.
  * @param {{
  *   name?: string,
@@ -428,6 +436,7 @@ export async function deleteEvent(id) {
 
 export default {
   listEvents,
+  listAdminEvents,
   searchEvents,
   getEventById,
   createEvent,

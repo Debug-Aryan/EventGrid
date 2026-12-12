@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
+import CustomSelect from '../common/CustomSelect';
 import { EVENT_CATEGORIES, getCategoryMeta } from '../../utils/categoryAssets';
 import { SORT_OPTION_LABELS, SORT_OPTIONS } from '../../utils/eventFilters';
 
@@ -25,6 +26,26 @@ export default function EventFilterBar({
   const minPriceId = useId();
   const maxPriceId = useId();
   const sortId = useId();
+
+  const categoryOptions = useMemo(
+    () => [
+      { value: '', label: 'All Categories' },
+      ...CATEGORY_LIST.map((category) => ({
+        value: category,
+        label: getCategoryMeta(category).label,
+      })),
+    ],
+    []
+  );
+
+  const sortOptions = useMemo(
+    () =>
+      SORT_LIST.map((option) => ({
+        value: option,
+        label: SORT_OPTION_LABELS[option],
+      })),
+    []
+  );
 
   const errorMessages = Object.values(validationErrors).filter(Boolean);
 
@@ -91,20 +112,14 @@ export default function EventFilterBar({
           >
             Category
           </label>
-          <select
+          <CustomSelect
             id={categoryId}
             name="category"
             value={filters.category}
-            onChange={(event) => onFilterChange('category', event.target.value)}
-            className="eg-input"
-          >
-            <option value="">All Categories</option>
-            {CATEGORY_LIST.map((category) => (
-              <option key={category} value={category}>
-                {getCategoryMeta(category).label}
-              </option>
-            ))}
-          </select>
+            options={categoryOptions}
+            onChange={(nextValue) => onFilterChange('category', nextValue)}
+            ariaLabel="Filter by category"
+          />
         </div>
 
         {/* Date Range */}
@@ -207,19 +222,14 @@ export default function EventFilterBar({
           >
             Sort By
           </label>
-          <select
+          <CustomSelect
             id={sortId}
             name="sortBy"
             value={sortBy}
-            onChange={(event) => onSortChange(event.target.value)}
-            className="eg-input"
-          >
-            {SORT_LIST.map((option) => (
-              <option key={option} value={option}>
-                {SORT_OPTION_LABELS[option]}
-              </option>
-            ))}
-          </select>
+            options={sortOptions}
+            onChange={(nextValue) => onSortChange(nextValue)}
+            ariaLabel="Sort events by"
+          />
         </div>
 
         {/* Clear Filters */}

@@ -1,15 +1,16 @@
 import axios from 'axios';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import AddSeatsModal from '../../components/admin/AddSeatsModal';
 import CancelEventModal from '../../components/admin/CancelEventModal';
 import DeleteEventModal from '../../components/admin/DeleteEventModal';
 import AlertBanner from '../../components/common/AlertBanner';
+import CustomSelect from '../../components/common/CustomSelect';
 import Spinner from '../../components/common/Spinner';
 import StatusBadge from '../../components/common/StatusBadge';
 import { useToast } from '../../hooks/useToast';
-import eventService from '../../services/eventService';
-import { EVENT_CATEGORIES, getCategoryMeta } from '../../utils/categoryAssets';
+import adminService from '../../services/adminService';
+import { EVENT_CATEGORIES, getCategoryMeta, getEventCategoryMeta } from '../../utils/categoryAssets';
 import { parseApiError } from '../../utils/errorParser';
 import { canAdminModifyEvent, EVENT_STATES, getDerivedEventState } from '../../utils/eventStatus';
 import {
@@ -19,24 +20,49 @@ import {
 } from '../../utils/formatters';
 
 const CATEGORY_LIST = Object.values(EVENT_CATEGORIES);
-const MONGO_ID_PATTERN = /^[a-fA-F0-9]{24}$/;
+const MAX_EVENT_NAME_LENGTH = 28;
 
 const STATUS_BADGE_MAP = Object.freeze({
   [EVENT_STATES.OPEN]: { label: 'Upcoming', variant: 'success', dot: false },
   [EVENT_STATES.ONGOING]: { label: 'Ongoing', variant: 'info', dot: true },
   [EVENT_STATES.SOLD_OUT]: { label: 'Sold Out', variant: 'warning', dot: false },
   [EVENT_STATES.CANCELLED]: { label: 'Cancelled', variant: 'error', dot: false },
-  [EVENT_STATES.COMPLETED]: { label: 'Completed', variant: 'neutral', dot: false },
+  [EVENT_STATES.COMPLETED]: { label: 'Past', variant: 'neutral', dot: false },
 });
 
 const FILTERABLE_STATUSES = Object.freeze([
   { value: EVENT_STATES.OPEN, label: 'Upcoming' },
   { value: EVENT_STATES.ONGOING, label: 'Ongoing' },
   { value: EVENT_STATES.SOLD_OUT, label: 'Sold Out' },
+  { value: EVENT_STATES.COMPLETED, label: 'Past' },
+  { value: EVENT_STATES.CANCELLED, label: 'Cancelled' },
 ]);
 
+const CATEGORY_FILTER_OPTIONS = Object.freeze([
+  { value: '', label: 'All Categories' },
+  ...CATEGORY_LIST.map((cat) => ({
+    value: cat,
+    label: getCategoryMeta(cat).label,
+  })),
+]);
+
+const STATUS_FILTER_OPTIONS = Object.freeze([
+  { value: '', label: 'All Statuses' },
+  ...FILTERABLE_STATUSES,
+]);
+
+function formatTruncatedEventName(name) {
+  const text = typeof name === 'string' ? name.trim() : '';
+  if (!text) {
+    return 'Untitled Event';
+  }
+  if (text.length <= MAX_EVENT_NAME_LENGTH) {
+    return text;
+  }
+  return `${text.slice(0, MAX_EVENT_NAME_LENGTH).trimEnd()}...`;
+}
+
 export default function AdminEventsPage() {
-  const navigate = useNavigate();
   const { success: showSuccessToast } = useToast();
 
   const [events, setEvents] = useState([]);
@@ -48,9 +74,6 @@ export default function AdminEventsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-
-  const [lookupId, setLookupId] = useState('');
-  const [lookupError, setLookupError] = useState('');
 
   const [activeModal, setActiveModal] = useState({ type: null, event: null });
 
@@ -78,7 +101,7 @@ export default function AdminEventsPage() {
       setLoadError(null);
 
       try {
-        const result = await eventService.listEvents({ signal: controller.signal });
+        const result = await adminService.listAllEvents({ signal: controller.signal });
         if (!isMountedRef.current || currentFetchId !== fetchIdRef.current) {
           return;
         }
@@ -124,16 +147,16 @@ export default function AdminEventsPage() {
         state === EVENT_STATES.SOLD_OUT
       ) {
         activeEvents += 1;
-      }
 
-      const total = Number(evt.totalSeats);
-      const available = Number(evt.availableSeats);
-      if (Number.isFinite(total) && total > 0) {
-        totalCapacity += total;
-        if (Number.isFinite(available) && available >= 0) {
-          const safeAvailable = Math.min(available, total);
-          remainingSeats += safeAvailable;
-          bookedSeats += Math.max(0, total - safeAvailable);
+        const total = Number(evt.totalSeats);
+        const available = Number(evt.availableSeats);
+        if (Number.isFinite(total) && total > 0) {
+          totalCapacity += total;
+          if (Number.isFinite(available) && available >= 0) {
+            const safeAvailable = Math.min(available, total);
+            remainingSeats += safeAvailable;
+            bookedSeats += Math.max(0, total - safeAvailable);
+          }
         }
       }
     }
@@ -169,20 +192,6 @@ export default function AdminEventsPage() {
     });
   }, [events, searchQuery, categoryFilter, statusFilter, referenceNowMs]);
 
-  const handleLookupNavigate = (targetSuffix = '') => {
-    const trimmed = lookupId.trim();
-    if (!trimmed) {
-      setLookupError('Please enter an event ID.');
-      return;
-    }
-    if (!MONGO_ID_PATTERN.test(trimmed)) {
-      setLookupError('Invalid event ID format. Enter a 24-character MongoDB ObjectId.');
-      return;
-    }
-    setLookupError('');
-    navigate(`/admin/events/${encodeURIComponent(trimmed)}${targetSuffix}`);
-  };
-
   const handleAddSeatsSuccess = (updatedEvent, addedCount) => {
     showSuccessToast(`Added ${addedCount} seats to ${updatedEvent?.name || 'event'}.`);
     triggerReload();
@@ -209,7 +218,7 @@ export default function AdminEventsPage() {
             Events Management
           </h2>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Manage published events, ticket inventory, cancellations, and booking audits.
+            Manage published events, ticket inventory, cancellations, and past event records.
           </p>
         </div>
 
@@ -266,79 +275,16 @@ export default function AdminEventsPage() {
         </div>
       </div>
 
-      {/* Direct Event ID Lookup (for Cancelled / Completed events excluded from GET /api/events) */}
-      <section className="eg-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl">
-            <h3 className="text-sm font-bold text-[var(--color-text-primary)]">
-              Lookup Event by ID
-            </h3>
-            <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
-              Public event listings exclude cancelled and completed events. Enter any event ID to
-              open its management or booking audit page directly.
-            </p>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleLookupNavigate('');
-            }}
-            className="flex w-full flex-col gap-2 sm:flex-row lg:max-w-lg"
-          >
-            <div className="flex-1">
-              <label htmlFor="admin-event-id-lookup" className="sr-only">
-                Event ID
-              </label>
-              <input
-                id="admin-event-id-lookup"
-                type="text"
-                value={lookupId}
-                onChange={(e) => {
-                  setLookupId(e.target.value);
-                  if (lookupError) {
-                    setLookupError('');
-                  }
-                }}
-                placeholder="Enter 24-char Event ID..."
-                aria-invalid={Boolean(lookupError)}
-                className={`eg-input font-mono text-xs ${
-                  lookupError ? 'border-[var(--color-error)]' : ''
-                }`.trim()}
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className="eg-btn-primary shrink-0 py-2 text-xs">
-                Manage Event
-              </button>
-              <button
-                type="button"
-                onClick={() => handleLookupNavigate('/bookings')}
-                className="eg-btn-secondary shrink-0 py-2 text-xs"
-              >
-                View Bookings
-              </button>
-            </div>
-          </form>
-        </div>
-
-        {lookupError && (
-          <p role="alert" className="mt-2 text-xs font-medium text-[var(--color-error)]">
-            {lookupError}
-          </p>
-        )}
-      </section>
-
       {/* Events Table Section */}
-      <section className="eg-card overflow-hidden">
-        <div className="border-b border-[var(--color-border)] p-5">
+      <section className="eg-card">
+        <div className="rounded-t-xl border-b border-[var(--color-border)] p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h3 className="text-base font-bold text-[var(--color-text-primary)]">
-                Published Active Events
+                Published &amp; Past Events
               </h3>
               <p className="text-xs text-[var(--color-text-muted)]">
-                Showing {filteredEvents.length} of {events.length} active events
+                Showing {filteredEvents.length} of {events.length} events
               </p>
             </div>
 
@@ -361,38 +307,30 @@ export default function AdminEventsPage() {
                 <label htmlFor="admin-events-category" className="sr-only">
                   Filter by category
                 </label>
-                <select
+                <CustomSelect
                   id="admin-events-category"
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="eg-input py-2 text-xs"
-                >
-                  <option value="">All Categories</option>
-                  {CATEGORY_LIST.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {getCategoryMeta(cat).label}
-                    </option>
-                  ))}
-                </select>
+                  options={CATEGORY_FILTER_OPTIONS}
+                  onChange={setCategoryFilter}
+                  size="sm"
+                  ariaLabel="Filter by category"
+                  className="sm:min-w-[150px]"
+                />
               </div>
 
               <div>
                 <label htmlFor="admin-events-status" className="sr-only">
                   Filter by status
                 </label>
-                <select
+                <CustomSelect
                   id="admin-events-status"
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="eg-input py-2 text-xs"
-                >
-                  <option value="">All Statuses</option>
-                  {FILTERABLE_STATUSES.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
+                  options={STATUS_FILTER_OPTIONS}
+                  onChange={setStatusFilter}
+                  size="sm"
+                  ariaLabel="Filter by status"
+                  className="sm:min-w-[140px]"
+                />
               </div>
             </div>
           </div>
@@ -420,13 +358,11 @@ export default function AdminEventsPage() {
         {!isLoading && !loadError && filteredEvents.length === 0 && (
           <div className="px-6 py-12 text-center">
             <p className="text-sm font-semibold text-[var(--color-text-primary)]">
-              {events.length === 0
-                ? 'No active published events found.'
-                : 'No matching events found.'}
+              {events.length === 0 ? 'No events found.' : 'No matching events found.'}
             </p>
             <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
               {events.length === 0
-                ? 'Create a new event or look up an existing event by ID above.'
+                ? 'Create a new event to get started.'
                 : 'Try adjusting your search or filter selections.'}
             </p>
             {events.length > 0 && (
@@ -446,32 +382,32 @@ export default function AdminEventsPage() {
         )}
 
         {!isLoading && !loadError && filteredEvents.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] divide-y divide-[var(--color-border)] text-left text-sm">
+          <div className="overflow-x-auto rounded-b-xl">
+            <table className="w-full min-w-[920px] divide-y divide-[var(--color-border)] text-sm">
               <thead className="bg-[var(--color-bg)] text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
                 <tr>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-5 py-3.5 text-center">
                     Event
                   </th>
-                  <th scope="col" className="px-4 py-3.5">
-                    Venue
-                  </th>
-                  <th scope="col" className="px-4 py-3.5">
+                  <th scope="col" className="px-4 py-3.5 text-center">
                     Start Date
                   </th>
-                  <th scope="col" className="px-4 py-3.5">
+                  <th scope="col" className="px-4 py-3.5 text-center">
+                    End Date
+                  </th>
+                  <th scope="col" className="px-4 py-3.5 text-center">
                     Price
                   </th>
-                  <th scope="col" className="px-4 py-3.5">
+                  <th scope="col" className="px-4 py-3.5 text-center">
                     Capacity
                   </th>
-                  <th scope="col" className="px-4 py-3.5">
+                  <th scope="col" className="px-4 py-3.5 text-center">
                     Available
                   </th>
-                  <th scope="col" className="px-4 py-3.5">
+                  <th scope="col" className="px-4 py-3.5 text-center">
                     Status
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-right">
+                  <th scope="col" className="px-5 py-3.5 text-center">
                     Actions
                   </th>
                 </tr>
@@ -479,7 +415,7 @@ export default function AdminEventsPage() {
 
               <tbody className="divide-y divide-[var(--color-border)] bg-[var(--color-surface)]">
                 {filteredEvents.map((evt) => {
-                  const categoryMeta = getCategoryMeta(evt.category);
+                  const categoryMeta = getEventCategoryMeta(evt);
                   const derivedState = getDerivedEventState(evt, referenceNowMs);
                   const statusBadge = STATUS_BADGE_MAP[derivedState] || {
                     label: 'Unavailable',
@@ -499,7 +435,7 @@ export default function AdminEventsPage() {
 
                   return (
                     <tr key={evt.id} className="transition-colors hover:bg-[var(--color-bg)]/70">
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-4 text-left">
                         <div className="flex items-center gap-3">
                           <img
                             src={categoryMeta.image}
@@ -509,9 +445,10 @@ export default function AdminEventsPage() {
                           <div className="min-w-0">
                             <Link
                               to={`/admin/events/${encodeURIComponent(evt.id)}`}
-                              className="block truncate font-semibold text-[var(--color-text-primary)] hover:text-[var(--color-primary)]"
+                              title={evt.name}
+                              className="block font-semibold text-[var(--color-text-primary)] hover:text-[var(--color-primary)]"
                             >
-                              {evt.name}
+                              {formatTruncatedEventName(evt.name)}
                             </Link>
                             <div className="mt-1 flex items-center gap-2">
                               <span className="font-mono text-xs text-[var(--color-text-muted)]">
@@ -527,20 +464,20 @@ export default function AdminEventsPage() {
                         </div>
                       </td>
 
-                      <td className="max-w-[180px] truncate px-4 py-4 text-xs text-[var(--color-text-secondary)]">
-                        {evt.venue}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 text-xs text-[var(--color-text-secondary)]">
+                      <td className="whitespace-nowrap px-4 py-4 text-center text-xs text-[var(--color-text-secondary)]">
                         {formatDateTime(evt.startTime)}
                       </td>
 
-                      <td className="whitespace-nowrap px-4 py-4 font-semibold text-[var(--color-text-primary)]">
+                      <td className="whitespace-nowrap px-4 py-4 text-center text-xs text-[var(--color-text-secondary)]">
+                        {formatDateTime(evt.endTime)}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-4 text-center font-semibold text-[var(--color-text-primary)]">
                         {formatCurrency(evt.ticketPrice)}
                       </td>
 
                       <td className="px-4 py-4">
-                        <div className="w-32">
+                        <div className="mx-auto w-32 text-center">
                           <p className="text-xs font-medium text-[var(--color-text-primary)]">
                             {bookedSeats.toLocaleString()} / {totalSeats.toLocaleString()} booked
                           </p>
@@ -553,11 +490,11 @@ export default function AdminEventsPage() {
                         </div>
                       </td>
 
-                      <td className="whitespace-nowrap px-4 py-4 font-semibold text-[var(--color-text-primary)]">
+                      <td className="whitespace-nowrap px-4 py-4 text-center font-semibold text-[var(--color-text-primary)]">
                         {availableSeats.toLocaleString()}
                       </td>
 
-                      <td className="whitespace-nowrap px-4 py-4">
+                      <td className="whitespace-nowrap px-4 py-4 text-center">
                         <StatusBadge
                           label={statusBadge.label}
                           variant={statusBadge.variant}
@@ -565,46 +502,84 @@ export default function AdminEventsPage() {
                         />
                       </td>
 
-                      <td className="px-5 py-4 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                      <td className="px-5 py-4 text-center">
+                        <div className="inline-flex items-center justify-center gap-1.5">
                           <Link
                             to={`/admin/events/${encodeURIComponent(evt.id)}`}
-                            className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-surface-muted)]"
+                            title="Edit event"
+                            aria-label={`Edit ${evt.name || 'event'}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text-primary)]"
                           >
-                            Edit
+                            <svg
+                              className="h-4 w-4"
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M5.433 13.917l1.262-3.155A4 4 0 017.58 9.42l6.92-6.918a2.121 2.121 0 013 3l-6.92 6.918c-.383.383-.84.685-1.343.886l-3.154 1.262a.5.5 0 01-.65-.65z" />
+                              <path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0010 3H4.75A2.75 2.75 0 002 5.75v9.5A2.75 2.75 0 004.75 18h9.5A2.75 2.75 0 0017 15.25V10a.75.75 0 00-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5z" />
+                            </svg>
                           </Link>
 
                           <button
                             type="button"
                             disabled={!canModify}
                             onClick={() => setActiveModal({ type: 'addSeats', event: evt })}
-                            className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-45"
+                            title="Add seats"
+                            aria-label={`Add seats to ${evt.name || 'event'}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary-light)] disabled:cursor-not-allowed disabled:opacity-45"
                           >
-                            Add Seats
+                            <svg
+                              className="h-4 w-4"
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
+                            </svg>
                           </button>
-
-                          <Link
-                            to={`/admin/events/${encodeURIComponent(evt.id)}/bookings`}
-                            className="rounded-lg border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-muted)]"
-                          >
-                            Bookings
-                          </Link>
 
                           <button
                             type="button"
                             disabled={!canModify}
                             onClick={() => setActiveModal({ type: 'cancel', event: evt })}
-                            className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-45"
+                            title="Cancel event"
+                            aria-label={`Cancel ${evt.name || 'event'}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-45"
                           >
-                            Cancel
+                            <svg
+                              className="h-4 w-4"
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                fillRule="evenodd"
+                                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => setActiveModal({ type: 'delete', event: evt })}
-                            className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-[var(--color-error)] hover:bg-red-100"
+                            title="Delete event"
+                            aria-label={`Delete ${evt.name || 'event'}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-[var(--color-error)] transition-colors hover:bg-red-100"
                           >
-                            Delete
+                            <svg
+                              className="h-4 w-4"
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path
+                                fillRule="evenodd"
+                                d="M8.75 1A2.75 2.75 0 006 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 10.23 1.482l.149-.022.841 10.518A2.75 2.75 0 007.596 19h4.807a2.75 2.75 0 002.742-2.53l.841-10.52.149.023a.75.75 0 00.23-1.482A41.03 41.03 0 0014 4.193V3.75A2.75 2.75 0 0011.25 1h-2.5zM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4zM8.58 7.72a.75.75 0 00-1.5.06l.3 7.5a.75.75 0 101.5-.06l-.3-7.5zm4.34.06a.75.75 0 10-1.5-.06l-.3 7.5a.75.75 0 101.5.06l.3-7.5z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
                           </button>
                         </div>
                       </td>

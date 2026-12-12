@@ -7,14 +7,13 @@ import Spinner from '../../components/common/Spinner';
 import StatusBadge from '../../components/common/StatusBadge';
 import { useAuth } from '../../hooks/useAuth';
 import eventService from '../../services/eventService';
-import { getCategoryMeta } from '../../utils/categoryAssets';
+import { getEventCategoryMeta } from '../../utils/categoryAssets';
 import { parseApiError } from '../../utils/errorParser';
 import { EVENT_STATES, getDerivedEventState } from '../../utils/eventStatus';
 import {
   calculateSeatAvailabilityPercentage,
   formatCurrency,
   formatDate,
-  formatDateTime,
   formatTime,
 } from '../../utils/formatters';
 
@@ -257,7 +256,7 @@ export default function EventDetailsPage() {
     );
   }
 
-  const categoryMeta = getCategoryMeta(event.category);
+  const categoryMeta = getEventCategoryMeta(event);
   const derivedState = getDerivedEventState(event);
   const statusConfig = STATUS_BADGE_MAP[derivedState] || {
     label: 'Unavailable',
@@ -421,7 +420,10 @@ export default function EventDetailsPage() {
                   Ends
                 </p>
                 <p className="mt-1 text-sm font-semibold text-[var(--color-text-primary)]">
-                  {formatDateTime(event.endTime)}
+                  {formatDate(event.endTime)}
+                </p>
+                <p className="text-xs text-[var(--color-text-secondary)]">
+                  {formatTime(event.endTime)}
                 </p>
               </div>
             </div>
