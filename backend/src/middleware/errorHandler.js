@@ -1,49 +1,61 @@
+import { AppError } from '../utils/AppError.js';
 import { sendError } from '../utils/apiResponse.js';
 
-function getDuplicateKeyMessage(err) {
-  const keys = { ...err.keyPattern, ...err.keyValue };
+const DUPLICATE_KEY_RULES = [
+  { fields: ['email'], message: 'Email is already registered' },
+  { fields: ['eventCode'], message: 'Event code already exists' },
+  { fields: ['userId', 'key'], message: 'Duplicate booking request' },
+];
 
-  if (Object.hasOwn(keys, 'email')) {
-    return 'Email is already registered';
-  }
+const GENERIC_DUPLICATE_KEY_MESSAGE = 'Duplicate resource conflict';
 
-  if (Object.hasOwn(keys, 'eventCode')) {
-    return 'Event code already exists';
-  }
+function extractDuplicateFields(err) {
+  return new Set([...Object.keys(err.keyPattern || {}), ...Object.keys(err.keyValue || {})]);
+}
 
-  if (Object.hasOwn(keys, 'userId') && Object.hasOwn(keys, 'key')) {
-    return 'Duplicate booking request';
-  }
+function normalizeDuplicateKeyError(err) {
+  const duplicateFields = extractDuplicateFields(err);
+  const matchedRule = DUPLICATE_KEY_RULES.find(({ fields }) =>
+    fields.every((field) => duplicateFields.has(field))
+  );
 
-  return 'Duplicate resource conflict';
+  return {
+    statusCode: 409,
+    message: matchedRule ? matchedRule.message : GENERIC_DUPLICATE_KEY_MESSAGE,
+  };
+}
+
+function normalizeCastError(err) {
+  return {
+    statusCode: 400,
+    message: err.kind === 'ObjectId' ? 'Invalid identifier format' : 'Invalid parameter format',
+  };
+}
+
+function normalizeValidationError(err) {
+  const errors = Object.values(err.errors).map((validationErr) => ({
+    field: validationErr.path,
+    message: validationErr.message,
+  }));
+
+  return {
+    statusCode: 400,
+    message: errors[0]?.message || 'Validation failed',
+    errors,
+  };
 }
 
 function normalizeError(err) {
   if (err.code === 11000) {
-    return {
-      statusCode: 409,
-      message: getDuplicateKeyMessage(err),
-    };
+    return normalizeDuplicateKeyError(err);
   }
 
   if (err.name === 'CastError') {
-    return {
-      statusCode: 400,
-      message: err.kind === 'ObjectId' ? 'Invalid identifier format' : 'Invalid parameter format',
-    };
+    return normalizeCastError(err);
   }
 
   if (err.name === 'ValidationError') {
-    const errors = Object.values(err.errors).map((validationErr) => ({
-      field: validationErr.path,
-      message: validationErr.message,
-    }));
-
-    return {
-      statusCode: 400,
-      message: errors[0]?.message || 'Validation failed',
-      errors,
-    };
+    return normalizeValidationError(err);
   }
 
   if (err.type === 'entity.parse.failed') {
@@ -58,6 +70,13 @@ function normalizeError(err) {
     message: err.isOperational ? err.message : 'Internal server error',
     errors: err.errors,
   };
+}
+
+/**
+ * Forwards unmatched routes as operational 404 errors to errorHandler.
+ */
+export function notFoundHandler(_req, _res, next) {
+  return next(new AppError('Route not found', 404));
 }
 
 /**
