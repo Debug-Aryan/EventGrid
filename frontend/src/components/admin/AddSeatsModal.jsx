@@ -14,7 +14,7 @@ export default function AddSeatsModal({ isOpen, event, onClose, onSuccess }) {
   const submittingRef = useRef(false);
 
   const [seatsInput, setSeatsInput] = useState('10');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorState, setErrorState] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const currentTotal = Number(event?.totalSeats) || 0;
@@ -32,7 +32,7 @@ export default function AddSeatsModal({ isOpen, event, onClose, onSuccess }) {
     if (submittingRef.current || isSubmitting) {
       return;
     }
-    setErrorMessage('');
+    setErrorState(null);
     onClose?.();
   };
 
@@ -43,13 +43,16 @@ export default function AddSeatsModal({ isOpen, event, onClose, onSuccess }) {
     }
 
     if (!isValidQuantity) {
-      setErrorMessage('Additional seats must be a whole number greater than or equal to 1.');
+      setErrorState({
+        variant: 'error',
+        message: 'Additional seats must be a whole number greater than or equal to 1.',
+      });
       return;
     }
 
     submittingRef.current = true;
     setIsSubmitting(true);
-    setErrorMessage('');
+    setErrorState(null);
 
     try {
       const updatedEvent = await adminService.addSeats(event.id, parsedSeats);
@@ -57,7 +60,10 @@ export default function AddSeatsModal({ isOpen, event, onClose, onSuccess }) {
       onClose?.();
     } catch (err) {
       const parsed = parseApiError(err);
-      setErrorMessage(parsed.message);
+      setErrorState({
+        variant: parsed.isRateLimited ? 'warning' : 'error',
+        message: parsed.message,
+      });
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -83,11 +89,11 @@ export default function AddSeatsModal({ isOpen, event, onClose, onSuccess }) {
             .
           </p>
 
-          {errorMessage && (
+          {errorState && (
             <AlertBanner
-              variant="error"
-              message={errorMessage}
-              onDismiss={() => setErrorMessage('')}
+              variant={errorState.variant}
+              message={errorState.message}
+              onDismiss={() => setErrorState(null)}
             />
           )}
 
@@ -105,7 +111,7 @@ export default function AddSeatsModal({ isOpen, event, onClose, onSuccess }) {
               value={seatsInput}
               onChange={(e) => {
                 setSeatsInput(e.target.value);
-                setErrorMessage('');
+                setErrorState(null);
               }}
               className="eg-input"
             />

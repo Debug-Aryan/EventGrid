@@ -8,27 +8,16 @@ import AdminEventsPage from '../pages/admin/AdminEventsPage';
 import AdminManageEventPage from '../pages/admin/AdminManageEventPage';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
+import ForbiddenPage from '../pages/errors/ForbiddenPage';
+import NotFoundPage from '../pages/errors/NotFoundPage';
 import EventDetailsPage from '../pages/public/EventDetailsPage';
 import EventsPage from '../pages/public/EventsPage';
 import MyBookingsPage from '../pages/user/MyBookingsPage';
 import GuestOnlyRoute from './GuestOnlyRoute';
 import ProtectedRoute from './ProtectedRoute';
 
-function RoutePlaceholder({ title, subtitle }) {
-  return (
-    <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="eg-card p-8">
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-primary)]">
-          {title}
-        </h1>
-        <p className="mt-2 text-sm text-[var(--color-text-secondary)]">{subtitle}</p>
-      </div>
-    </section>
-  );
-}
-
 /**
- * Centralized route structure integrating layouts and role-aware route guards.
+ * Centralized route structure integrating layouts, role-aware route guards, and error pages.
  */
 export default function AppRoutes() {
   return (
@@ -37,15 +26,7 @@ export default function AppRoutes() {
       <Route element={<PublicLayout />}>
         <Route path="/" element={<EventsPage />} />
         <Route path="/events/:id" element={<EventDetailsPage />} />
-        <Route
-          path="/forbidden"
-          element={
-            <RoutePlaceholder
-              title="Access Forbidden"
-              subtitle="Forbidden route placeholder for Phase 6."
-            />
-          }
-        />
+        <Route path="/forbidden" element={<ForbiddenPage />} />
       </Route>
 
       {/* Guest-only authentication routes */}
@@ -73,17 +54,9 @@ export default function AppRoutes() {
         </Route>
       </Route>
 
-      {/* Fallback route */}
+      {/* Fallback 404 route */}
       <Route element={<PublicLayout />}>
-        <Route
-          path="*"
-          element={
-            <RoutePlaceholder
-              title="Page Not Found"
-              subtitle="Not found route placeholder for Phase 6."
-            />
-          }
-        />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

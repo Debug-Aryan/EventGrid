@@ -46,6 +46,24 @@ function isSafeBackendMessage(value) {
   return true;
 }
 
+function extractRetryAfterSeconds(headers) {
+  if (!headers || typeof headers !== 'object') {
+    return null;
+  }
+
+  const rawHeader =
+    typeof headers.get === 'function'
+      ? headers.get('Retry-After')
+      : (headers['retry-after'] ?? headers['Retry-After']);
+
+  if (rawHeader === undefined || rawHeader === null || rawHeader === '') {
+    return null;
+  }
+
+  const seconds = Number(String(rawHeader).trim());
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
+}
+
 /**
  * Normalizes Axios and runtime errors into a consistent UI-safe error object.
  * @param {unknown} error
@@ -53,7 +71,8 @@ function isSafeBackendMessage(value) {
  *   message: string,
  *   fieldErrors: Record<string, string>,
  *   statusCode: number | null,
- *   isRateLimited: boolean
+ *   isRateLimited: boolean,
+ *   retryAfterSeconds?: number | null
  * }}
  */
 export function parseApiError(error) {
@@ -63,6 +82,7 @@ export function parseApiError(error) {
       fieldErrors: {},
       statusCode: null,
       isRateLimited: false,
+      retryAfterSeconds: null,
     };
   }
 
@@ -83,11 +103,13 @@ export function parseApiError(error) {
       fieldErrors: {},
       statusCode: null,
       isRateLimited: false,
+      retryAfterSeconds: null,
     };
   }
 
   const statusCode = typeof response.status === 'number' ? response.status : null;
   const isRateLimited = statusCode === 429;
+  const retryAfterSeconds = isRateLimited ? extractRetryAfterSeconds(response.headers) : null;
   const body = response.data && typeof response.data === 'object' ? response.data : null;
   const fieldErrors = body ? normalizeFieldErrors(body.errors) : {};
 
@@ -102,10 +124,15 @@ export function parseApiError(error) {
     message = DEFAULT_ERROR_MESSAGE;
   }
 
+  if (isRateLimited && retryAfterSeconds !== null && !/\d+\s*s/i.test(message)) {
+    message = `${message} (Retry in ${retryAfterSeconds}s)`;
+  }
+
   return {
     message,
     fieldErrors,
     statusCode,
     isRateLimited,
+    retryAfterSeconds,
   };
 }
