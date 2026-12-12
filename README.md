@@ -41,10 +41,10 @@
 | Resource | Link |
 |---|---|
 | **GitHub Repository** | [https://github.com/Debug-Aryan/EventGrid](https://github.com/Debug-Aryan/EventGrid) |
-| **Live Frontend URL** | `[Pending Deployment — Add Vercel Frontend URL]` |
-| **Live Backend API URL** | `[Pending Deployment — Add Backend API URL]` |
+| **Live Frontend URL** | [https://eventgrid-ticket.vercel.app/](https://eventgrid-ticket.vercel.app/) |
+| **Live Backend API URL** | [https://api-eventgrid.onrender.com](https://api-eventgrid.onrender.com) *(Health Ready: [`/api/health/ready`](https://api-eventgrid.onrender.com/api/health/ready))* |
 
-> **Note:** `frontend/vercel.json` is configured with SPA fallback rewrites for Vercel deployment, while live production URLs are not yet recorded in the repository.
+> **Note:** The frontend is deployed on **Vercel** (`frontend/vercel.json` handles SPA fallback rewrites) and the backend API is hosted on **Render** (configured with `trust proxy`, `CORS_ORIGIN`, and `/api/health/ready` readiness checks).
 
 ### Demo Credentials
 
@@ -57,9 +57,9 @@ The backend includes idempotent seed scripts (`npm run seed` in `backend/`) that
 | **USER** (Rohan Verma) | `rohan@gmail.com` | `UserPass@123` | Browse/search events, book tickets, view booking history, cancel eligible bookings |
 | **USER** (Ananya Iyer) | `ananya@gmail.com` | `UserPass@123` | Browse/search events, book tickets, view booking history, cancel eligible bookings |
 | **USER** (Vikram Joshi) | `vikram@gmail.com` | `UserPass@123` | Browse/search events, book tickets, view booking history, cancel eligible bookings |
-| **ADMIN** | `admin@eventgrid.local` *(or `ADMIN_EMAIL` in `backend/.env`)* | `<Configured in backend/.env ADMIN_PASSWORD>` | Full admin console, create/update/cancel/delete events, add seats, audit event bookings |
+| **ADMIN** | `aman@gmail.com` | `password123` | Full admin console, create/update/cancel/delete events, add seats, audit event bookings |
 
-> **Security Note:** Never commit `backend/.env` or expose real admin passwords or JWT secrets. The Admin account is seeded automatically at startup from `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` and cannot be registered through any public endpoint.
+> **Security Note:** Never commit `backend/.env` or expose production JWT secrets. For custom deployments, the Admin account is seeded automatically at startup from `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` and cannot be registered through any public endpoint.
 
 ---
 
