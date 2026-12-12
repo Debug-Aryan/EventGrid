@@ -1,14 +1,32 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import loginArtwork from '../assets/login.jpg';
 import { BrandLogo } from '../components/Navbar';
 
 const HIGHLIGHT_CATEGORIES = ['Concerts', 'Conferences', 'Sports', 'Theatre'];
 const CURRENT_YEAR = new Date().getFullYear();
 
+const AUTH_COPY = {
+  login: {
+    headline: 'Your Next Experience Starts Here.',
+    subtitle:
+      'Sign in to discover live events, reserve seats in seconds, and manage all your tickets in one place.',
+    trustItems: ['100% Verified Tickets', 'No Hidden Fees', 'Instant Digital Booking'],
+  },
+  register: {
+    headline: 'Every Great Experience Starts With a Ticket.',
+    subtitle:
+      'Create your account and unlock access to concerts, conferences, sporting events and unforgettable experiences.',
+    trustItems: ['USER Account Only', 'Instant Ticket Access', '100% Secure'],
+  },
+};
+
 /**
  * Split-screen layout wrapper for authentication pages (Login and Registration).
  */
 export default function AuthLayout({ children }) {
+  const location = useLocation();
+  const variant = location.pathname === '/register' ? AUTH_COPY.register : AUTH_COPY.login;
+
   return (
     <div className="grid min-h-screen bg-[var(--color-bg)] lg:grid-cols-2">
       {/* Left visual showcase panel */}
@@ -18,11 +36,10 @@ export default function AuthLayout({ children }) {
 
           <div className="mt-12 max-w-md">
             <h1 className="text-4xl font-extrabold tracking-tight text-[var(--color-text-primary)] xl:text-5xl xl:leading-[1.1]">
-              Your Next Experience Starts Here.
+              {variant.headline}
             </h1>
             <p className="mt-4 text-base leading-relaxed text-[var(--color-text-secondary)]">
-              Sign in to discover live events, reserve seats in seconds, and manage all your tickets
-              in one place.
+              {variant.subtitle}
             </p>
 
             <div className="mt-6 flex flex-wrap gap-2">
@@ -56,9 +73,9 @@ export default function AuthLayout({ children }) {
           <div className="absolute inset-x-8 bottom-8 z-20 rounded-2xl border border-white/15 bg-slate-950/65 px-5 py-4 text-white backdrop-blur-md">
             <p className="text-sm font-semibold">Discover curated experiences worth remembering</p>
             <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-200">
-              <span>&#10003; Real-time Seat Availability</span>
-              <span>&#10003; Instant Booking Confirmation</span>
-              <span>&#10003; Easy Cancellation</span>
+              {variant.trustItems.map((item) => (
+                <span key={item}>&#10003; {item}</span>
+              ))}
             </p>
           </div>
         </div>

@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom';
 import AdminLayout from '../layouts/AdminLayout';
 import AuthLayout from '../layouts/AuthLayout';
 import PublicLayout from '../layouts/PublicLayout';
+import LoginPage from '../pages/auth/LoginPage';
+import RegisterPage from '../pages/auth/RegisterPage';
 import GuestOnlyRoute from './GuestOnlyRoute';
 import ProtectedRoute from './ProtectedRoute';
 
@@ -58,30 +60,8 @@ export default function AppRoutes() {
       {/* Guest-only authentication routes */}
       <Route element={<GuestOnlyRoute />}>
         <Route element={<AuthLayout />}>
-          <Route
-            path="/login"
-            element={
-              <div className="eg-card p-8">
-                <h2 className="text-xl font-bold text-[var(--color-text-primary)]">Sign In</h2>
-                <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-                  Login form placeholder for Phase 2.
-                </p>
-              </div>
-            }
-          />
-          <Route
-            path="/register"
-            element={
-              <div className="eg-card p-8">
-                <h2 className="text-xl font-bold text-[var(--color-text-primary)]">
-                  Create Account
-                </h2>
-                <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-                  Registration form placeholder for Phase 2.
-                </p>
-              </div>
-            }
-          />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
         </Route>
       </Route>
 
