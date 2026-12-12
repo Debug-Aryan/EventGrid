@@ -51,7 +51,23 @@ export async function cancelConfirmedBookingsByEventId(eventId, cancelledAt, ses
   );
 }
 
+/**
+ * Checks whether any lifetime booking (confirmed or cancelled) exists for an event.
+ * @param {string | mongoose.Types.ObjectId} eventId
+ * @param {mongoose.ClientSession | null} [session]
+ */
+export async function hasBookingsForEvent(eventId, session = null) {
+  const query = Booking.exists({ eventId });
+  if (session) {
+    query.session(session);
+  }
+
+  const booking = await query;
+  return Boolean(booking);
+}
+
 export default {
   countConfirmedTicketsByEventId,
   cancelConfirmedBookingsByEventId,
+  hasBookingsForEvent,
 };

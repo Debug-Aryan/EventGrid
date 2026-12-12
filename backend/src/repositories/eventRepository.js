@@ -67,6 +67,16 @@ export async function incrementSeatsByFilter(filter, additionalSeats) {
   });
 }
 
+/**
+ * Permanently deletes an event by ID and returns the deleted document or null.
+ * @param {string} id
+ * @param {import('mongoose').ClientSession | null} [session]
+ */
+export async function deleteById(id, session = null) {
+  const options = session ? { session } : {};
+  return Event.findByIdAndDelete(id, options).lean();
+}
+
 export default {
   findPublicEvents,
   findPublicEventById,
@@ -74,4 +84,5 @@ export default {
   create,
   updateByFilter,
   incrementSeatsByFilter,
+  deleteById,
 };

@@ -4,6 +4,7 @@ import {
   addSeats,
   cancelEvent,
   createEvent,
+  deleteEvent,
   getEventDetails,
   listEvents,
   searchEvents,
@@ -57,6 +58,14 @@ router.post(
   cancelEventValidator,
   validateRequest,
   cancelEvent
+);
+router.delete(
+  '/:id',
+  authenticate,
+  authorize(ROLES.ADMIN),
+  eventIdParamValidator,
+  validateRequest,
+  deleteEvent
 );
 
 export default router;

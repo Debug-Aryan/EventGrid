@@ -162,3 +162,20 @@ export async function cancelEvent(req, res, next) {
     return next(error);
   }
 }
+
+/**
+ * Handles DELETE /api/events/:id requests.
+ */
+export async function deleteEvent(req, res, next) {
+  try {
+    await eventService.deleteEvent(req.params.id);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Event deleted successfully',
+      data: null,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
