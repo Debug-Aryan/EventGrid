@@ -12,14 +12,14 @@ export default function DeleteEventModal({ isOpen, event, onClose, onSuccess }) 
   const cancelBtnRef = useRef(null);
   const submittingRef = useRef(false);
 
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorState, setErrorState] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleClose = () => {
     if (submittingRef.current || isSubmitting) {
       return;
     }
-    setErrorMessage('');
+    setErrorState(null);
     onClose?.();
   };
 
@@ -30,7 +30,7 @@ export default function DeleteEventModal({ isOpen, event, onClose, onSuccess }) 
 
     submittingRef.current = true;
     setIsSubmitting(true);
-    setErrorMessage('');
+    setErrorState(null);
 
     try {
       await adminService.deleteEvent(event.id);
@@ -38,7 +38,11 @@ export default function DeleteEventModal({ isOpen, event, onClose, onSuccess }) 
       onClose?.();
     } catch (err) {
       const parsed = parseApiError(err);
-      setErrorMessage(parsed.message);
+      setErrorState({
+        variant: parsed.isRateLimited ? 'warning' : 'error',
+        title: parsed.isRateLimited ? 'Rate Limit Reached' : 'Cannot delete event',
+        message: parsed.message,
+      });
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -65,12 +69,12 @@ export default function DeleteEventModal({ isOpen, event, onClose, onSuccess }) 
             bookings (confirmed or cancelled).
           </p>
 
-          {errorMessage && (
+          {errorState && (
             <AlertBanner
-              variant="error"
-              title="Cannot delete event"
-              message={errorMessage}
-              onDismiss={() => setErrorMessage('')}
+              variant={errorState.variant}
+              title={errorState.title}
+              message={errorState.message}
+              onDismiss={() => setErrorState(null)}
             />
           )}
 

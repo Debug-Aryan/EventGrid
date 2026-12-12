@@ -106,7 +106,7 @@ export function AuthProvider({ children }) {
     clearPersistedAuth();
     setSession({ token: null, user: null });
 
-    info('Your session has expired. Please sign in again.', {
+    info('Session expired, please sign in again', {
       title: 'Session Expired',
     });
 

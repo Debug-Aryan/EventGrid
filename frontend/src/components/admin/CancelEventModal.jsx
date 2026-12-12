@@ -14,7 +14,7 @@ export default function CancelEventModal({ isOpen, event, onClose, onSuccess }) 
   const submittingRef = useRef(false);
 
   const [reason, setReason] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorState, setErrorState] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const bookedSeats =
@@ -27,7 +27,7 @@ export default function CancelEventModal({ isOpen, event, onClose, onSuccess }) 
       return;
     }
     setReason('');
-    setErrorMessage('');
+    setErrorState(null);
     onClose?.();
   };
 
@@ -39,13 +39,13 @@ export default function CancelEventModal({ isOpen, event, onClose, onSuccess }) 
 
     const trimmedReason = reason.trim();
     if (!trimmedReason) {
-      setErrorMessage('Cancellation reason is required.');
+      setErrorState({ variant: 'error', message: 'Cancellation reason is required.' });
       return;
     }
 
     submittingRef.current = true;
     setIsSubmitting(true);
-    setErrorMessage('');
+    setErrorState(null);
 
     try {
       const cancelledEvent = await adminService.cancelEvent(event.id, trimmedReason);
@@ -54,7 +54,10 @@ export default function CancelEventModal({ isOpen, event, onClose, onSuccess }) 
       onClose?.();
     } catch (err) {
       const parsed = parseApiError(err);
-      setErrorMessage(parsed.message);
+      setErrorState({
+        variant: parsed.isRateLimited ? 'warning' : 'error',
+        message: parsed.message,
+      });
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -78,11 +81,11 @@ export default function CancelEventModal({ isOpen, event, onClose, onSuccess }) 
             } will automatically be transitioned to CANCELLED and marked REFUNDED.`}
           />
 
-          {errorMessage && (
+          {errorState && (
             <AlertBanner
-              variant="error"
-              message={errorMessage}
-              onDismiss={() => setErrorMessage('')}
+              variant={errorState.variant}
+              message={errorState.message}
+              onDismiss={() => setErrorState(null)}
             />
           )}
 
@@ -98,7 +101,7 @@ export default function CancelEventModal({ isOpen, event, onClose, onSuccess }) 
               value={reason}
               onChange={(e) => {
                 setReason(e.target.value);
-                setErrorMessage('');
+                setErrorState(null);
               }}
               placeholder="e.g. Organizer request — venue scheduling conflict"
               className="eg-input resize-y"
