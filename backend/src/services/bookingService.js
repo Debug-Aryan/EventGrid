@@ -21,11 +21,11 @@ function toIsoTimestamp(value) {
   return value instanceof Date ? value.toISOString() : value;
 }
 
-function sanitizeBooking(booking) {
+function sanitizeBooking(booking, eventId = booking.eventId.toString()) {
   return {
     id: booking._id.toString(),
     userId: booking.userId.toString(),
-    eventId: booking.eventId.toString(),
+    eventId,
     ticketCount: booking.ticketCount,
     unitPrice: booking.unitPrice,
     totalPrice: booking.totalPrice,
@@ -33,6 +33,23 @@ function sanitizeBooking(booking) {
     bookedAt: toIsoTimestamp(booking.bookedAt),
     createdAt: toIsoTimestamp(booking.createdAt),
     updatedAt: toIsoTimestamp(booking.updatedAt),
+  };
+}
+
+function sanitizeEventSummary(event) {
+  if (!event) {
+    return null;
+  }
+
+  return {
+    id: event._id.toString(),
+    eventCode: event.eventCode,
+    name: event.name,
+    venue: event.venue,
+    category: event.category,
+    startTime: toIsoTimestamp(event.startTime),
+    endTime: toIsoTimestamp(event.endTime),
+    adminStatus: event.adminStatus,
   };
 }
 
@@ -157,34 +174,14 @@ export async function bookTickets({ userId, eventId, tickets, idempotencyKey }) 
 }
 
 function sanitizeBookingHistoryItem(booking) {
-  const populatedEvent = booking.eventId && booking.eventId._id ? booking.eventId : null;
+  const populatedEvent = booking.eventId?._id ? booking.eventId : null;
   const eventId = populatedEvent ? populatedEvent._id.toString() : booking.eventId.toString();
 
   return {
-    id: booking._id.toString(),
-    userId: booking.userId.toString(),
-    eventId,
-    ticketCount: booking.ticketCount,
-    unitPrice: booking.unitPrice,
-    totalPrice: booking.totalPrice,
-    status: booking.status,
-    bookedAt: toIsoTimestamp(booking.bookedAt),
+    ...sanitizeBooking(booking, eventId),
     cancelledAt: toIsoTimestamp(booking.cancelledAt ?? null),
     refundStatus: booking.refundStatus ?? null,
-    createdAt: toIsoTimestamp(booking.createdAt),
-    updatedAt: toIsoTimestamp(booking.updatedAt),
-    event: populatedEvent
-      ? {
-          id: populatedEvent._id.toString(),
-          eventCode: populatedEvent.eventCode,
-          name: populatedEvent.name,
-          venue: populatedEvent.venue,
-          category: populatedEvent.category,
-          startTime: toIsoTimestamp(populatedEvent.startTime),
-          endTime: toIsoTimestamp(populatedEvent.endTime),
-          adminStatus: populatedEvent.adminStatus,
-        }
-      : null,
+    event: sanitizeEventSummary(populatedEvent),
   };
 }
 
