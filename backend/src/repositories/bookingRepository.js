@@ -66,8 +66,19 @@ export async function hasBookingsForEvent(eventId, session = null) {
   return Boolean(booking);
 }
 
+/**
+ * Persists a new booking document within an optional transaction session.
+ * @param {object} bookingData
+ * @param {mongoose.ClientSession | null} [session]
+ */
+export async function create(bookingData, session = null) {
+  const booking = new Booking(bookingData);
+  return session ? booking.save({ session }) : booking.save();
+}
+
 export default {
   countConfirmedTicketsByEventId,
   cancelConfirmedBookingsByEventId,
   hasBookingsForEvent,
+  create,
 };

@@ -1,3 +1,4 @@
+import { EVENT_ADMIN_STATUS } from '../constants/events.js';
 import Event from '../models/Event.js';
 
 const PUBLIC_EVENT_FIELDS =
@@ -15,8 +16,12 @@ export async function findPublicEvents(filter) {
  * Retrieves a single event by ID, selecting only public fields.
  * @param {string} id
  */
-export async function findPublicEventById(id) {
-  return Event.findById(id).select(PUBLIC_EVENT_FIELDS).lean();
+export async function findPublicEventById(id, session = null) {
+  const query = Event.findById(id).select(PUBLIC_EVENT_FIELDS);
+  if (session) {
+    query.session(session);
+  }
+  return query.lean();
 }
 
 /**
@@ -77,6 +82,26 @@ export async function deleteById(id, session = null) {
   return Event.findByIdAndDelete(id, options).lean();
 }
 
+/**
+ * Atomically reserves seats for an upcoming published event inside a transaction.
+ * @param {string} eventId
+ * @param {number} tickets
+ * @param {Date} now
+ * @param {import('mongoose').ClientSession} session
+ */
+export async function reserveSeats(eventId, tickets, now, session) {
+  return findOneAndUpdatePublic(
+    {
+      _id: eventId,
+      adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
+      startTime: { $gt: now },
+      availableSeats: { $gte: tickets },
+    },
+    { $inc: { availableSeats: -tickets } },
+    session
+  );
+}
+
 export default {
   findPublicEvents,
   findPublicEventById,
@@ -85,4 +110,5 @@ export default {
   updateByFilter,
   incrementSeatsByFilter,
   deleteById,
+  reserveSeats,
 };
