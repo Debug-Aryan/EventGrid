@@ -1,21 +1,7 @@
 import app from './app.js';
 import { connectDB } from './config/db.js';
-import env from './config/env.js';
+import env, { validateProductionEnv } from './config/env.js';
 import { seedAdmin } from './scripts/seedAdmin.js';
-
-function validateStartupConfig({ nodeEnv, mongodbUri, jwtSecret }) {
-  if (nodeEnv !== 'production') {
-    return;
-  }
-
-  if (typeof mongodbUri !== 'string' || !mongodbUri.trim()) {
-    throw new Error('MONGODB_URI is required in production mode');
-  }
-
-  if (typeof jwtSecret !== 'string' || !jwtSecret.trim()) {
-    throw new Error('JWT_SECRET is required in production mode');
-  }
-}
 
 function listenAsync(port, nodeEnv = env.nodeEnv) {
   return new Promise((resolve, reject) => {
@@ -39,7 +25,7 @@ export async function startServer({
   port = env.port,
 } = {}) {
   try {
-    validateStartupConfig({ nodeEnv, mongodbUri, jwtSecret });
+    validateProductionEnv({ nodeEnv, mongodbUri, jwtSecret });
 
     if (mongodbUri) {
       await connectDB(mongodbUri);
