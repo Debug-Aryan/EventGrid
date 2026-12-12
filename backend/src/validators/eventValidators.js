@@ -108,20 +108,22 @@ function requiredIsoDateBody(field) {
     .withMessage(`${field} must be a valid ISO 8601 date`);
 }
 
+function isValidStrictNumber(value, { integer = false, min = 0 }) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return false;
+  }
+  if (integer && !Number.isInteger(value)) {
+    return false;
+  }
+  return value >= min;
+}
+
 function requiredNumberBody(field, { integer = false, min = 0, message }) {
   return body(field)
     .exists({ values: 'undefined' })
     .withMessage(`${field} is required`)
     .bail()
-    .custom((value) => {
-      if (typeof value !== 'number' || !Number.isFinite(value)) {
-        return false;
-      }
-      if (integer && !Number.isInteger(value)) {
-        return false;
-      }
-      return value >= min;
-    })
+    .custom((value) => isValidStrictNumber(value, { integer, min }))
     .withMessage(message);
 }
 
@@ -183,60 +185,55 @@ export const createEventValidator = [
 function optionalStrictNumberBody(field, { integer = false, min = 0, message }) {
   return body(field)
     .optional()
-    .custom((value) => {
-      if (typeof value !== 'number' || !Number.isFinite(value)) {
-        return false;
-      }
-      if (integer && !Number.isInteger(value)) {
-        return false;
-      }
-      return value >= min;
-    })
+    .custom((value) => isValidStrictNumber(value, { integer, min }))
     .withMessage(message);
+}
+
+function optionalStringBody(field, { allowEmpty = false } = {}) {
+  const chain = body(field)
+    .optional()
+    .isString()
+    .withMessage(`${field} must be a string`)
+    .bail()
+    .trim();
+
+  return allowEmpty ? chain : chain.notEmpty().withMessage(`${field} cannot be empty`);
+}
+
+function optionalIsoDateBody(field) {
+  return body(field)
+    .optional()
+    .isString()
+    .withMessage(`${field} must be a valid ISO 8601 date`)
+    .bail()
+    .isISO8601({ strict: true })
+    .withMessage(`${field} must be a valid ISO 8601 date`);
+}
+
+function ensureHasUpdateFields(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Request body must be a non-empty JSON object');
+  }
+
+  const hasKnownField = [...UPDATABLE_EVENT_FIELDS, ...PROTECTED_EVENT_FIELDS].some(
+    (field) => value[field] !== undefined
+  );
+
+  if (!hasKnownField) {
+    throw new Error('At least one updatable field is required');
+  }
+
+  return true;
 }
 
 export const updateEventValidator = [
   ...eventIdParamValidator,
 
-  body().custom((value) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      throw new Error('Request body must be a non-empty JSON object');
-    }
+  body().custom(ensureHasUpdateFields),
 
-    const hasUpdatableField = UPDATABLE_EVENT_FIELDS.some((field) => value[field] !== undefined);
-    const hasProtectedField = PROTECTED_EVENT_FIELDS.some((field) => value[field] !== undefined);
-
-    if (!hasUpdatableField && !hasProtectedField) {
-      throw new Error('At least one updatable field is required');
-    }
-
-    return true;
-  }),
-
-  body('name')
-    .optional()
-    .isString()
-    .withMessage('name must be a string')
-    .bail()
-    .trim()
-    .notEmpty()
-    .withMessage('name cannot be empty'),
-
-  body('description')
-    .optional()
-    .isString()
-    .withMessage('description must be a string')
-    .bail()
-    .trim(),
-
-  body('venue')
-    .optional()
-    .isString()
-    .withMessage('venue must be a string')
-    .bail()
-    .trim()
-    .notEmpty()
-    .withMessage('venue cannot be empty'),
+  optionalStringBody('name'),
+  optionalStringBody('description', { allowEmpty: true }),
+  optionalStringBody('venue'),
 
   body('category')
     .optional()
@@ -247,25 +244,8 @@ export const updateEventValidator = [
     .isIn(CATEGORY_VALUES)
     .withMessage('Invalid event category'),
 
-  body('startTime')
-    .optional()
-    .isString()
-    .withMessage('startTime must be a valid ISO 8601 date')
-    .bail()
-    .isISO8601({ strict: true })
-    .withMessage('startTime must be a valid ISO 8601 date')
-    .bail()
-    .custom(ensureFutureStartTime),
-
-  body('endTime')
-    .optional()
-    .isString()
-    .withMessage('endTime must be a valid ISO 8601 date')
-    .bail()
-    .isISO8601({ strict: true })
-    .withMessage('endTime must be a valid ISO 8601 date')
-    .bail()
-    .custom(ensureEndAfterStart),
+  optionalIsoDateBody('startTime').bail().custom(ensureFutureStartTime),
+  optionalIsoDateBody('endTime').bail().custom(ensureEndAfterStart),
 
   optionalStrictNumberBody('ticketPrice', {
     min: 0,

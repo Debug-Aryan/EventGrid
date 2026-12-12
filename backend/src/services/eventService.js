@@ -210,6 +210,73 @@ export async function createEvent(input) {
   }
 }
 
+const UPDATABLE_TRIMMED_STRING_FIELDS = ['name', 'description', 'venue'];
+
+function ensureEventIsEditable(existingEvent, now) {
+  if (existingEvent.adminStatus === EVENT_ADMIN_STATUS.CANCELLED) {
+    throw new AppError('Cancelled events cannot be updated', 409);
+  }
+
+  if (new Date(existingEvent.endTime) <= now) {
+    throw new AppError('Completed events cannot be updated', 409);
+  }
+}
+
+function resolveUpdatedSchedule(existingEvent, { startTime, endTime }, now) {
+  const effectiveStartTime =
+    startTime !== undefined ? new Date(startTime) : new Date(existingEvent.startTime);
+  const effectiveEndTime =
+    endTime !== undefined ? new Date(endTime) : new Date(existingEvent.endTime);
+
+  if (startTime !== undefined && effectiveStartTime <= now) {
+    throw new AppError('startTime must be in the future', 400);
+  }
+
+  if (effectiveEndTime <= effectiveStartTime) {
+    throw new AppError('endTime must be after startTime', 400);
+  }
+
+  return { effectiveStartTime, effectiveEndTime };
+}
+
+function buildEventUpdatePayload(input, { effectiveStartTime, effectiveEndTime }) {
+  const updatePayload = {};
+
+  for (const field of UPDATABLE_TRIMMED_STRING_FIELDS) {
+    if (input[field] !== undefined) {
+      updatePayload[field] = input[field].trim();
+    }
+  }
+
+  if (input.category !== undefined) {
+    updatePayload.category = input.category;
+  }
+  if (input.startTime !== undefined) {
+    updatePayload.startTime = effectiveStartTime;
+  }
+  if (input.endTime !== undefined) {
+    updatePayload.endTime = effectiveEndTime;
+  }
+  if (input.ticketPrice !== undefined) {
+    updatePayload.ticketPrice = input.ticketPrice;
+  }
+
+  return updatePayload;
+}
+
+async function applySeatCapacityUpdate(id, existingEvent, totalSeats, updatePayload, filter) {
+  const confirmedBookedSeats = await bookingRepository.countConfirmedTicketsByEventId(id);
+  if (totalSeats < confirmedBookedSeats) {
+    throw new AppError('totalSeats cannot be less than confirmed booked tickets', 409);
+  }
+
+  updatePayload.totalSeats = totalSeats;
+  updatePayload.availableSeats = totalSeats - confirmedBookedSeats;
+  // Guard against concurrent bookings changing seat counts between read and update.
+  filter.totalSeats = existingEvent.totalSeats;
+  filter.availableSeats = existingEvent.availableSeats;
+}
+
 /**
  * Updates an existing non-cancelled, non-completed event while preserving booking integrity.
  * @param {string} id
@@ -231,50 +298,10 @@ export async function updateEvent(id, input) {
   }
 
   const now = new Date();
-  if (existingEvent.adminStatus === EVENT_ADMIN_STATUS.CANCELLED) {
-    throw new AppError('Cancelled events cannot be updated', 409);
-  }
+  ensureEventIsEditable(existingEvent, now);
 
-  if (new Date(existingEvent.endTime) <= now) {
-    throw new AppError('Completed events cannot be updated', 409);
-  }
-
-  const effectiveStartTime =
-    input.startTime !== undefined ? new Date(input.startTime) : new Date(existingEvent.startTime);
-  const effectiveEndTime =
-    input.endTime !== undefined ? new Date(input.endTime) : new Date(existingEvent.endTime);
-
-  if (input.startTime !== undefined && effectiveStartTime <= now) {
-    throw new AppError('startTime must be in the future', 400);
-  }
-
-  if (effectiveEndTime <= effectiveStartTime) {
-    throw new AppError('endTime must be after startTime', 400);
-  }
-
-  const updatePayload = {};
-  if (input.name !== undefined) {
-    updatePayload.name = input.name.trim();
-  }
-  if (input.description !== undefined) {
-    updatePayload.description = input.description.trim();
-  }
-  if (input.venue !== undefined) {
-    updatePayload.venue = input.venue.trim();
-  }
-  if (input.category !== undefined) {
-    updatePayload.category = input.category;
-  }
-  if (input.startTime !== undefined) {
-    updatePayload.startTime = effectiveStartTime;
-  }
-  if (input.endTime !== undefined) {
-    updatePayload.endTime = effectiveEndTime;
-  }
-  if (input.ticketPrice !== undefined) {
-    updatePayload.ticketPrice = input.ticketPrice;
-  }
-
+  const schedule = resolveUpdatedSchedule(existingEvent, input, now);
+  const updatePayload = buildEventUpdatePayload(input, schedule);
   const filter = {
     _id: id,
     adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
@@ -282,15 +309,7 @@ export async function updateEvent(id, input) {
   };
 
   if (input.totalSeats !== undefined) {
-    const confirmedBookedSeats = await bookingRepository.countConfirmedTicketsByEventId(id);
-    if (input.totalSeats < confirmedBookedSeats) {
-      throw new AppError('totalSeats cannot be less than confirmed booked tickets', 409);
-    }
-
-    updatePayload.totalSeats = input.totalSeats;
-    updatePayload.availableSeats = input.totalSeats - confirmedBookedSeats;
-    filter.totalSeats = existingEvent.totalSeats;
-    filter.availableSeats = existingEvent.availableSeats;
+    await applySeatCapacityUpdate(id, existingEvent, input.totalSeats, updatePayload, filter);
   }
 
   const updatedEvent = await eventRepository.updateByFilter(filter, updatePayload);
