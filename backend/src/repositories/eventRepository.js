@@ -1,17 +1,16 @@
-import { EVENT_ADMIN_STATUS } from '../constants/events.js';
 import Event from '../models/Event.js';
 
+const PUBLIC_EVENT_FIELDS =
+  'eventCode name description venue category startTime endTime ticketPrice totalSeats availableSeats adminStatus createdAt updatedAt';
+
 /**
- * Finds all published events that have not completed as of the given UTC timestamp.
- * @param {Date} now
+ * Retrieves events matching the given filter, selecting only public fields.
+ * @param {object} filter
  */
-export async function findVisibleEvents(now) {
-  return Event.find({
-    adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
-    endTime: { $gt: now },
-  });
+export async function findPublicEvents(filter) {
+  return Event.find(filter).select(PUBLIC_EVENT_FIELDS).lean();
 }
 
 export default {
-  findVisibleEvents,
+  findPublicEvents,
 };

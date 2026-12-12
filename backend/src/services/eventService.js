@@ -1,6 +1,14 @@
+import { EVENT_ADMIN_STATUS } from '../constants/events.js';
 import eventRepository from '../repositories/eventRepository.js';
 
-function sanitizePublicEvent(event) {
+function buildPublicEventFilter(now) {
+  return {
+    adminStatus: EVENT_ADMIN_STATUS.PUBLISHED,
+    endTime: { $gt: now },
+  };
+}
+
+export function sanitizePublicEvent(event) {
   return {
     id: event._id.toString(),
     eventCode: event.eventCode,
@@ -20,11 +28,11 @@ function sanitizePublicEvent(event) {
 }
 
 /**
- * Lists all publicly visible (published and not completed) events.
+ * Lists all publicly visible (published and not completed) events using server UTC time.
  */
 export async function listEvents() {
   const now = new Date();
-  const events = await eventRepository.findVisibleEvents(now);
+  const events = await eventRepository.findPublicEvents(buildPublicEventFilter(now));
   return events.map(sanitizePublicEvent);
 }
 

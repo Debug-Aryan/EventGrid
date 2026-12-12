@@ -110,6 +110,7 @@ eventSchema.pre('validate', function () {
 });
 
 // Search and filtering indexes
+eventSchema.index({ adminStatus: 1, endTime: 1 });
 eventSchema.index({ startTime: 1 });
 eventSchema.index({ category: 1, startTime: 1 });
 eventSchema.index({ venue: 1 });
