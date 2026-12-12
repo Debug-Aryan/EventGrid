@@ -14,13 +14,20 @@ export function sendSuccess(res, { statusCode = 200, message, data = null }) {
 /**
  * Sends a standardized JSON error response.
  * @param {import('express').Response} res
- * @param {{ statusCode?: number, message: string, errors?: Array<{ field: string, message: string }> }} payload
+ * @param {{ statusCode?: number, message: string, data?: unknown, errors?: Array<{ field: string, message: string }> }} payload
  */
-export function sendError(res, { statusCode = 500, message, errors = undefined }) {
+export function sendError(
+  res,
+  { statusCode = 500, message, data = undefined, errors = undefined }
+) {
   const payload = {
     success: false,
     message,
   };
+
+  if (data !== undefined) {
+    payload.data = data;
+  }
 
   if (errors) {
     payload.errors = errors;
