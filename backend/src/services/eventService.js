@@ -1,8 +1,8 @@
-import mongoose from 'mongoose';
 import { EVENT_ADMIN_STATUS } from '../constants/events.js';
 import bookingRepository from '../repositories/bookingRepository.js';
 import eventRepository from '../repositories/eventRepository.js';
 import { AppError } from '../utils/AppError.js';
+import { runInTransaction } from '../utils/transaction.js';
 
 const DUPLICATE_EVENT_CODE_MESSAGE = 'Event code already exists';
 
@@ -351,6 +351,26 @@ export async function addSeats(id, additionalSeats) {
   return sanitizePublicEvent(updatedEvent);
 }
 
+async function executeEventCancellation(id, cancellationReason, session) {
+  const cancelledAt = new Date();
+  const cancelledEvent = await eventRepository.updateByFilter(
+    buildActiveEventFilter(id, cancelledAt),
+    {
+      adminStatus: EVENT_ADMIN_STATUS.CANCELLED,
+      cancellationReason,
+      cancelledAt,
+    },
+    session
+  );
+
+  if (!cancelledEvent) {
+    throw new AppError('Event could not be cancelled due to a state conflict', 409);
+  }
+
+  await bookingRepository.cancelConfirmedBookingsByEventId(id, cancelledAt, session);
+  return cancelledEvent;
+}
+
 /**
  * Cancels an active event and refunds all its confirmed bookings atomically within a transaction.
  * @param {string} id
@@ -362,35 +382,12 @@ export async function cancelEvent(id, cancellationReason) {
     throw new AppError('Event not found', 404);
   }
 
-  const now = new Date();
-  ensureEventIsEditable(existingEvent, now);
+  ensureEventIsEditable(existingEvent, new Date());
 
   const trimmedReason = cancellationReason.trim();
-  const session = await mongoose.startSession();
-  let cancelledEvent = null;
-
-  try {
-    await session.withTransaction(async () => {
-      const txNow = new Date();
-      cancelledEvent = await eventRepository.updateByFilter(
-        buildActiveEventFilter(id, txNow),
-        {
-          adminStatus: EVENT_ADMIN_STATUS.CANCELLED,
-          cancellationReason: trimmedReason,
-          cancelledAt: txNow,
-        },
-        session
-      );
-
-      if (!cancelledEvent) {
-        throw new AppError('Event could not be cancelled due to a state conflict', 409);
-      }
-
-      await bookingRepository.cancelConfirmedBookingsByEventId(id, txNow, session);
-    });
-  } finally {
-    await session.endSession();
-  }
+  const cancelledEvent = await runInTransaction((session) =>
+    executeEventCancellation(id, trimmedReason, session)
+  );
 
   return sanitizePublicEvent(cancelledEvent);
 }
